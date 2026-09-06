@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "../shared/api";
+import { api, AUTH_STALE_EVENT } from "../shared/api";
 import type { DashboardBelt, SessionUser } from "../shared/types";
 import { formatElapsed, useDashboard, useTicker } from "../shared/useDashboard";
 import { BuildDetailModal } from "./BuildDetailModal";
@@ -22,6 +22,22 @@ export function App() {
       .then(({ user: current }) => setUser(current))
       .catch(() => setUser(null))
       .finally(() => setChecking(false));
+  }, []);
+
+  // If another tab signs in as someone else, this tab's session cookie changes
+  // underneath it. Re-read the real session instead of showing a stale name and
+  // rejecting every action the header implies is allowed.
+  useEffect(() => {
+    async function reconcile() {
+      try {
+        const { user: current } = await api.me();
+        setUser((previous) => (previous?.id === current.id ? previous : current));
+      } catch {
+        setUser(null);
+      }
+    }
+    window.addEventListener(AUTH_STALE_EVENT, reconcile);
+    return () => window.removeEventListener(AUTH_STALE_EVENT, reconcile);
   }, []);
 
   if (checking) return <div className="login-wrap muted">Loading…</div>;
@@ -54,7 +70,7 @@ export function App() {
         {error && <div className="error">{error}</div>}
         {!canRecord && (
           <div className="error">
-            You are signed in as {user.role.toLowerCase()}. Only operators can record work on belts.
+            Signed in as <strong>{user.displayName}</strong> ({user.role.toLowerCase()}). This account can view belts but not record work on them.
           </div>
         )}
 
@@ -164,12 +180,18 @@ function BeltCard({ belt, now, canRecord, onStart, onOpen }: BeltCardProps) {
       )}
 
       <div className="card-actions">
-        {build ? (
-          <button type="button" className="primary" onClick={() => onOpen(build.id)} disabled={!canRecord}>
+        {/* A green button that silently does nothing reads as broken. Accounts that
+            can't record work get a plainly inert control instead. */}
+        {!canRecord ? (
+          <button type="button" className="ghost" disabled>
+            View only
+          </button>
+        ) : build ? (
+          <button type="button" className="primary" onClick={() => onOpen(build.id)}>
             Open
           </button>
         ) : (
-          <button type="button" className="success" onClick={onStart} disabled={!canRecord}>
+          <button type="button" className="success" onClick={onStart}>
             Start build
           </button>
         )}

@@ -62,6 +62,13 @@ button.success {
   font-weight: 600;
 }
 
+button.ghost {
+  background: transparent;
+  border-style: dashed;
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
 button.warn {
   background: var(--paused);
   border-color: var(--paused);

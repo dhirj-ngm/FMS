@@ -18,6 +18,14 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Raised when the server disagrees with who the UI thinks is signed in — most
+ * often because another tab signed in as a different user and replaced the
+ * shared session cookie. The app re-checks the session rather than leaving a
+ * stale name in the header and failing every action.
+ */
+export const AUTH_STALE_EVENT = "fms:auth-stale";
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...init,
@@ -30,6 +38,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
+    // Excluded so that resolving a stale session can't retrigger itself.
+    const isAuthCheck = path.startsWith("/auth/");
+    if ((response.status === 401 || response.status === 403) && !isAuthCheck) {
+      window.dispatchEvent(new CustomEvent(AUTH_STALE_EVENT));
+    }
+
     const message =
       (payload as { error?: string } | null)?.error ?? `Request failed (${response.status})`;
     throw new ApiError(response.status, message, (payload as { code?: string } | null)?.code);
