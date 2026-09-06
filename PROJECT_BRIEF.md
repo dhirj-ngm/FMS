@@ -419,3 +419,30 @@ fine for the first presentation. What the admin side actually needs, and does **
 ability to **design the entry forms the operator fills in** — deferred to V2 by agreement. That pairs
 naturally with the catalog admin UI (§4a) and the customer/order-reference question (§5), since all
 three are about the client shaping their own data capture once they've seen V1 work.
+
+## 16. Stakeholder demo (V1 presentation)
+
+Remote presentation. Agreed approach: **screen-share only** — the app runs on the developer's machine
+and the stakeholder watches. Nothing is installed on their side. Installing the stack on the
+stakeholder's machine for a demo was rejected: it is almost certainly Windows, this stack is
+Linux-tested, and a half-configured Docker Desktop failing mid-call costs more than the demo is worth.
+
+A phone/tablet APK was also rejected — and not on effort grounds. This is a web UI *plus* a Node server
+*plus* Postgres; an APK cannot contain the server, so it would only ever be a browser pointed at a URL
+that does not exist on their network. It would also misrepresent the product, which is a kiosk browser
+on a mini PC and a terminal on the floor, on a LAN with no internet.
+
+**Worth saying out loud during the demo:** the internet is only involved because the presentation is
+remote. The delivered system runs entirely on their LAN — no outage risk, no subscription, no data
+leaving the building. A stakeholder watching an online demo will otherwise assume the opposite.
+
+- `npm run db:seed:scenario` resets the floor to a believable half-day: 5 belts running with varied
+  elapsed times, 1 shelved build ("waiting on 500kg load cells — stock ran out"), 7 finished today.
+  Belts 6, 7, 9 and 10 are left idle **on purpose** so a build can be started live during the call and
+  the dashboard seen updating in real time — the moment that proves it is not a mockup.
+- Demo-only. It truncates all build records first, so it must never be pointed at the live site.
+- Run the demo on Docker, not `dev:api` — it is the real artifact, and a file-watcher restart mid-call
+  looks bad. Remember `docker compose build api` after any code change.
+- Rotate the `change-me-*` passwords before showing the login screen on a shared display.
+
+Hands-on access for the stakeholder is planned **after** the presentation, not during — see §17.

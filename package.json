@@ -24,7 +24,8 @@
     "dev:web": "npm run dev --workspace @fms/web",
     "build:web": "npm run build --workspace @fms/web",
     "db:seed:demo": "tsx apps/api/src/seed-demo.ts",
-    "typecheck:web": "tsc -b apps/web/tsconfig.json"
+    "typecheck:web": "tsc -b apps/web/tsconfig.json",
+    "db:seed:scenario": "tsx apps/api/src/seed-scenario.ts"
   },
   "engines": {
     "node": ">=20"
