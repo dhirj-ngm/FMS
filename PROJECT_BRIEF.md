@@ -10,9 +10,17 @@ building a different machine spec at the same time depending on order mix. Today
 tracks belt state on a paper hand sheet. This project digitizes that: live visibility for the owner,
 persistent record-keeping for the business.
 
-Site constraint that shapes everything: **no internet/wifi** — wired LAN only, one on-site
-always-on server (mini PC or existing box), UPS present. This is effectively an air-gapped
-deployment, which affects Docker image delivery, auth, time sync, and update strategy (see §4).
+> **⚠️ REVISED 2026-09-07 — read this before §4, §4a and §17.** This brief was written assuming a
+> strictly air-gapped site. That was an overstatement of what the client actually said. The firm
+> requirement from the meeting was a **Cat6 run from the operator terminal to the owner's TV**; the
+> "no internet at all" framing came from a later second-hand summary, not the client. The plan is now
+> to **bring an internet connection to the site**, which makes iterative delivery and remote support
+> realistic. Sections written under the air-gapped assumption are kept for the reasoning they contain,
+> but §18 supersedes them where they conflict.
+
+Site constraints: wired LAN between terminal, server and TV; one on-site always-on server (the client
+already has one); UPS present. Internet is now expected to be available, but **the system is designed to
+run entirely on the LAN and must keep working when that connection drops** — see §18.
 
 ## 2. Physical Topology
 
@@ -492,3 +500,64 @@ mirror is another service to maintain on a machine nobody administers, and image
 it by USB. `docker save` → USB → `docker load`, plus a one-command update script, has fewer moving
 parts and fails more visibly. A mirror only earns its keep across many machines. **Recommend switching
 to the USB image kit** unless the client turns out to have more machines in scope.
+
+## 18. Revised connectivity plan (supersedes the air-gapped assumptions)
+
+**What actually changed:** the client never stated a hard "no internet" requirement. Their firm ask was
+a Cat6 run from the operator terminal to the owner's TV. The air-gapped framing came from a second-hand
+summary. An internet connection is now planned for the site.
+
+### The rule this must not break
+
+**Internet is a maintenance channel, not a dependency.** The server, terminal and TV talk to each other
+over the LAN and must keep working with the router unplugged. In a tier-2/3 location the line *will*
+drop, and on that day the operator still has to record builds and the owner's TV still has to be live.
+Nothing in the stack may reach the public internet to serve a request — no CDN fonts, no external APIs,
+no cloud auth. It is built that way today; keep it that way.
+
+Also: WiFi for internet access in the office is fine, but **WiFi is not the transport for the
+terminals**. The terminal, server and TV stay wired, for the same industrial-RF reason Bluetooth was
+ruled out at the start.
+
+### What genuinely gets easier
+
+- **Updates**: no courier, no USB. This is what makes iterative delivery after go-live actually viable.
+- **Remote support**: fixes without a site visit.
+- **Time sync**: NTP works, so timestamps stay honest without the server being the sole clock authority.
+- **Off-site backup copies** become possible as a second line of defence (the local drive stays primary).
+
+### Remote access: mesh VPN, not port forwarding
+
+**Decision: a mesh VPN (Tailscale or equivalent) on the server.** Reachable from anywhere, no open
+ports, no router configuration, nothing exposed to the public internet, and free at this scale.
+
+**Port forwarding was rejected.** Opening a port would put the machine on the public internet — and
+today it runs plain HTTP with placeholder passwords. That combination is indefensible.
+
+### Security work this makes non-optional
+
+Under the air-gapped assumption these were tidy-ups. With connectivity they are prerequisites:
+
+1. **Rotate the `change-me-*` passwords.** Now a real exposure, not a theoretical one.
+2. **Rate-limit `/api/auth/login`** (listed as a gap in §9, still not done).
+3. **Keep `COOKIE_SECURE=false` only while strictly LAN-HTTP.** If the UI is ever reached over anything
+   but the local network, it needs HTTPS and `COOKIE_SECURE=true`.
+4. **Do not enable unattended auto-updates.** Updates stay deliberate; an unattended upgrade that breaks
+   the floor at 6am is worse than a delayed fix.
+
+### Superseded
+
+- The **local air-gapped registry mirror** (§4a) is dropped. With connectivity, images can be pulled
+  normally; without it, `docker save` → USB remains the fallback. Either way the mirror was
+  over-engineered for one server.
+- §17's USB-kit and courier logistics become the **contingency** path rather than the primary one.
+
+### Still to confirm with the client
+
+- **What is the Cat6 run for?** Almost certainly networking, but confirm — read literally, "a cable from
+  the terminal to the TV" could describe an HDMI-over-Cat6 extender, i.e. mirroring the operator's
+  screen. The original brief explicitly said the TV is *not* a mirror, and the dashboard as built is a
+  separate view on its own mini PC. Confirm there is a **network switch** in that run and that a
+  **mini PC for the office is budgeted**, because a screen-extender mental model implies neither.
+- Who provides and pays for the internet connection, and what happens if it lapses.
+- The server survey in §17 is still unanswered and still blocking.
