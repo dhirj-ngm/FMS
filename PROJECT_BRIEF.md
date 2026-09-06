@@ -1,0 +1,267 @@
+# Factory Floor Live Visibility & Data Logging System
+
+Status: **In development** — build order steps 1 (schema + migrations) and 2 (API + WebSocket) complete and verified
+Last updated: 2026-09-07
+
+## 1. Problem & Context
+
+Client: small weighing-machine manufacturer, tier-2/3 location, ~10 assembly belts, each potentially
+building a different machine spec at the same time depending on order mix. Today a senior engineer
+tracks belt state on a paper hand sheet. This project digitizes that: live visibility for the owner,
+persistent record-keeping for the business.
+
+Site constraint that shapes everything: **no internet/wifi** — wired LAN only, one on-site
+always-on server (mini PC or existing box), UPS present. This is effectively an air-gapped
+deployment, which affects Docker image delivery, auth, time sync, and update strategy (see §4).
+
+## 2. Physical Topology
+
+| Location | Device | Role |
+|---|---|---|
+| Workshop floor | Operator/senior engineer's PC | Data-entry terminal (creates/edits build records) |
+| Owner's office | Owner's laptop | HDMI-plugs into TV for unrelated work (invoices, Tally) — **not part of this system** |
+| Owner's office | Mini PC (always-on) | Drives TV via kiosk-mode browser, reads live dashboard over LAN |
+| Server room / wherever | Mini PC or existing server | Hosts backend API + Postgres, single source of truth |
+
+Ethernet LAN connects all three roles. Bluetooth ruled out (industrial RF noise). No wifi anywhere in the design.
+
+## 3. Data Model — Working Sketch
+
+Not final — schema is expected to evolve (iterative delivery is an explicit requirement). Starting shape:
+
+- **User** — id, name, username, password hash, role (`operator` | `owner` | future `supervisor`)
+- **Belt** — id, label/number (fixed set of ~10, but shouldn't be hardcoded — configurable)
+- **MachineSpec / Model** — *(depends on answer to Q2 below — may or may not exist as a real table)*
+- **BuildRecord** — id, belt_id, machine_spec (structured or free text — TBD), status, started_at,
+  paused_at/resumed_at events, completed_at, count fields, created_by (operator), timestamps
+- **BuildStatus enum** — `in_progress` | `paused` | `completed`
+- **ItemUsage** — (depends on Q2) either FK rows into a master Item table, or free-text/quantity pairs per BuildRecord
+- **StatusEvent / AuditLog** (likely needed) — every status transition timestamped, so "how long has this
+  been running" and "how long was it paused" are derivable from events rather than a single mutable field
+
+All writes are immediate + transactional — status is a field, never a "held until save" draft state.
+
+## 4. Key Risks / Things I Want to Flag Before We Design
+
+1. **Single point of failure**: one server runs both API and DB. If it goes down, the operator can't log
+   anything *and* the TV goes blank. Given UPS is present, worth deciding what "acceptable downtime" looks
+   like and whether the operator needs any fallback (even "write it on paper, backfill later" is a valid
+   answer — just needs to be a decision, not an accident).
+2. **UPS runtime vs graceful shutdown**: if the UPS gives you enough runtime, add a script that triggers
+   a clean DB/OS shutdown before battery dies, rather than betting solely on Postgres crash-recovery.
+3. **No internet = no automatic Docker pulls, no NTP, no cloud auth**. All of these need an explicit
+   local-only plan (offline image delivery, server-as-time-authority, local user/pass auth). This is a
+   deployment-model decision, not a coding detail — flagged as Q4 below.
+4. **Backup destination**: "external drive or owner's laptop" — the laptop isn't always physically present/
+   connected. Recommend: automated nightly dump to a local external USB drive attached to the server as
+   primary, with an optional manual/periodic copy to the laptop as secondary. Restore should be a documented,
+   tested runbook, not just a cron job that's assumed to work.
+5. **Elapsed-time semantics**: "how long it's been running" needs a precise definition once paused status
+   exists (Q3 below) — otherwise the dashboard and the DB will disagree about what "running time" means.
+6. **Update/patch delivery post-launch**: iterative delivery means you'll ship changes after go-live. Since
+   there's no internet on-site, decide now how updates get applied (USB stick + a deploy script run by
+   the senior engineer or a periodic site visit) — bolting this on later is painful.
+7. **Dev/staging vs the single production box**: you'll develop off-site with internet access; the site
+   itself is effectively prod-only. Worth deciding whether you need a second identical (or virtualized)
+   environment to rehearse deploys before touching the real server.
+
+## 4a. Decisions Locked So Far
+
+- **Data entry**: pure manual entry — operator picks belt + machine spec from a form, no barcode/RFID
+  hardware in v1.
+- **Items/BOM**: fixed catalog of machine models with predefined BOM — confirmed real. **Real catalog/
+  form-sheet data is being deliberately withheld by the client for now.** In the first round of talks
+  they said what's already been shared is sufficient to start, and asked for a working plan; the actual
+  BOM/model data will only be handed over once V1.0 is demoed and the pipeline earns their confidence.
+  Implication: build the catalog module (Model / Item / BOM tables) as schema-correct and data-agnostic,
+  seeded with realistic **placeholder** models/items for the demo — not free text, not hardcoded to
+  anything resembling their real product line. Swapping in the real catalog later should be a data-import
+  task (seed script or a simple admin UI), never a schema change. This is the one deliberately "demo/
+  iterable" module in an otherwise real, production-intended V1 — belts, status lifecycle, dashboard,
+  auth, and backups are being built for real use, not as a mockup.
+  - Placeholder dataset: to be invented by me (assembly-line context — floor receives components, then
+    assembles/machines them into finished weighing machines via manual + machine engineering steps).
+    Obviously-fake naming (e.g. "Sample Model X") so it's never mistaken for the client's real product line.
+    I'll confirm the actual invented dataset with you once we're in that build phase, not before.
+  - Catalog editing: a minimal **admin UI** for adding/editing models, items, and BOM entries — not just a
+    seed script. Doubles as a good "the pipeline makes sense" artifact for the stakeholder demo, and means
+    the real catalog can be entered without a dev cycle once the client hands it over.
+- **Elapsed time**: raw wall-clock time since a build first started (paused time is *not* subtracted).
+  Simpler, matches the existing hand-sheet mental model. Pause/resume events should still be timestamped
+  and stored even though they don't affect the displayed duration — cheap to capture now, useful later if
+  this decision changes.
+  - ⚠️ **REVISIT PLANNED — this is an interim choice, not the final one.** Raw wall-clock is what V1 ships
+    with, but we expect to switch to net active time (excluding paused periods) in a later phase. Nothing
+    in the DB blocks that: `build_status_events` already records every transition with `occurredAt`, so
+    net active time is fully derivable retroactively for records created before the switch — no backfill
+    or migration of historical data needed. When changing it, the work is (a) a duration helper on the
+    API side, (b) the dashboard label, and (c) deciding whether history should re-render with the new
+    definition or stay as-displayed. **Do not let any code depend on `startedAt` as the sole duration
+    source** — always compute duration through one shared helper so this swap stays a one-place change.
+- **Offline deploy**: local air-gapped mirror — a LAN-local registry/package mirror on-site rather than
+  USB-transfer of images per deploy. More upfront setup, but makes ongoing updates repeatable without
+  physically carrying drives around. Needs its own design pass (what's mirrored, how it's kept in sync,
+  who's responsible for updating it) before build starts.
+
+## 5. Open Questions (running list — beyond the 4 asked directly)
+
+- ~~Belt reassignment~~ — **resolved**: a belt cannot switch model mid-build; it must reach
+  `completed` or `paused` before starting a new build. Confirmed separately: this is unrelated to the
+  10 belts running *different* models *simultaneously* — that's the normal operating mode and not in
+  question. Practically: **at most one `IN_PROGRESS` BuildRecord per belt** — a `PAUSED` build is shelved
+  (waiting on a missing component) and *releases* the belt, so it does not block a new build from starting.
+  A useful side effect: resuming a paused build correctly fails if another build has since taken the belt.
+  Enforced by a DB partial unique index, not just app logic.
+- Reporting: what does "look back on past records" need concretely — filter by date/belt/model/operator?
+  Exportable (CSV/Excel/PDF)? Printable?
+- Alerting: does the owner want visual flags for e.g. "paused too long" / "no belt activity", or is status
+  display alone sufficient for v1?
+- Dashboard device specifics: OS + browser for the kiosk mini PC (affects deployment scripting)?
+- Number of simultaneous data-entry terminals now and in the future (one senior engineer only, or will
+  operators eventually enter from multiple points)?
+- Data retention: any need to prune/archive old records, or keep everything indefinitely (likely fine at
+  this scale)?
+- Team/timeline: solo build (you + me), or others involved? Any target go-live date driving scope for v1?
+
+## 6. Architecture (as proposed, agreed baseline)
+
+Modular monolith — Node.js/TypeScript (Fastify/Express) + Socket.io + PostgreSQL/Prisma + React/Vite
+(two entry points: operator UI, TV dashboard UI) + PM2/systemd + Docker Compose + scheduled nightly
+backup job. This is a sound fit for the scale (10 belts, one site, one DB) — no reason to reach for
+microservices here.
+
+## 7. Suggested Build Order
+
+1. Schema + migrations (belts, build records, status lifecycle, users)
+2. API + WebSocket layer
+3. Operator entry UI
+4. TV dashboard UI (read-mostly, simplest, do last, most demo-friendly)
+
+Backup job, auth hardening, and the offline-deploy pipeline should be built alongside step 1–2, not
+bolted on at the end, since they're infrastructural rather than feature work.
+
+## 8. Tooling, Pinning & Reproducibility
+
+Two toolchain hazards were hit during setup. Both are fixed; this section records *why*, so nobody
+"helpfully" undoes them later.
+
+### 8.1 Prisma is pinned to exact 7.10.0 — do NOT follow the CLI's upgrade banner
+
+At time of setup, the `prisma` package's npm `latest` tag points at **`8.0.0-rc.13`** (a release
+candidate) while `@prisma/client`'s `latest` is the stable **`7.10.0`**. A plain `npm i prisma` therefore
+installs a pre-release CLI mismatched against a stable client.
+
+Worse, the Prisma CLI prints an "update available" banner on every migrate command that explicitly
+instructs you to run `npm i prisma@latest` — i.e. the banner advertises the exact command that breaks
+the project.
+
+Mitigations in place:
+- Both `prisma` and `@prisma/client` pinned to **exact** `7.10.0` (no caret) in `package.json`.
+- `prisma` is declared in exactly one place (the workspace root) so the two can't drift.
+- `PRISMA_HIDE_UPDATE_MESSAGE=true` in `.env` suppresses the misleading banner.
+- `save-exact=true` in `.npmrc` so future `npm install <pkg>` writes exact versions repo-wide.
+
+**Rule: do not upgrade Prisma until 8.x is generally available**, and when you do, move `prisma` and
+`@prisma/client` together in the same commit and re-run the constraint tests.
+
+### 8.2 npm 12 blocks dependency install scripts by default
+
+npm 12 refuses to run dependency lifecycle scripts unless they're allow-listed. Prisma's
+`@prisma/engines` postinstall is what fetches the schema/query engine binaries, so with it blocked the
+CLI silently installs but cannot run.
+
+Fixed via the version-keyed `allowScripts` block in the root `package.json`:
+
+```json
+"allowScripts": {
+  "prisma@7.10.0": true,
+  "@prisma/engines@7.10.0": true,
+  "esbuild@0.28.2": true
+}
+```
+
+Verified by wiping `node_modules` and running `npm ci` from scratch: scripts run, engines land, and
+`prisma migrate status` succeeds.
+
+Two consequences to remember:
+- These keys are **version-pinned**. Bumping any of these packages requires re-approving the new version
+  (`npm install-scripts approve <pkg>`) or its scripts will be silently blocked again.
+- Approving scripts is a supply-chain trust decision. Only these three are approved, deliberately.
+
+### 8.3 Install/deploy rules
+
+- **Use `npm ci`, never `npm install`, for deploys.** `npm ci` installs exactly what the committed
+  `package-lock.json` specifies. `package-lock.json` is committed for this reason.
+- **The generated Prisma client lives at `apps/api/generated/`, deliberately a sibling of `src/` and
+  `dist/` — not inside `src/`.** `tsc` only emits `.ts` files, so a client generated under `src/` never
+  reaches `dist/` and the compiled server dies at startup with `ERR_MODULE_NOT_FOUND` (hit during step 2;
+  it passes typecheck and dev mode, and only fails once you run the built artifact). As a sibling, the
+  import `../generated/prisma/index.js` resolves identically from `src/db.ts` and `dist/db.js`, so no
+  build-time copy step is needed. Don't move it back under `src/`.
+- **`prisma generate` is an explicit step**, not a postinstall hook. It's deliberately not automatic
+  because `prisma.config.ts` requires `DATABASE_URL` to resolve, which would make `npm ci` fail on any
+  machine that hasn't created `.env` yet. The Dockerfile must run `prisma generate` explicitly at build
+  time. The generated client (`apps/api/src/generated/`) is gitignored — it is a build artifact.
+- **Air-gapped constraint**: Prisma's postinstall downloads engine binaries from the internet. The
+  on-site server has none, so `npm ci` must never be the on-site install path. Images are built on a
+  machine *with* internet and delivered via the LAN mirror (see §4a), which bakes the engines into the
+  image. The mini PC only pulls images — it never resolves npm packages.
+
+### 8.4 Local setup, from a fresh clone
+
+```bash
+cp .env.example .env      # required before any prisma command
+npm ci
+docker compose up -d db
+npm run db:deploy         # apply existing migrations (use db:migrate to author new ones)
+npm run db:generate
+```
+
+## 9. API Surface (step 2)
+
+Modular monolith: Fastify 5 + Socket.IO 4, session cookie auth, Zod-validated requests, all writes
+transactional. Roles: `OPERATOR` (+`SUPERVISOR`) records work; `OWNER` views and manages the catalog.
+
+| Method | Route | Role | Notes |
+|---|---|---|---|
+| POST | `/api/auth/login` | public | Sets httpOnly session cookie |
+| POST | `/api/auth/logout` | public | |
+| GET | `/api/auth/me` | any | |
+| GET | `/api/health` | public | For process supervision / uptime checks |
+| GET | `/api/dashboard` | any | Full TV snapshot |
+| GET | `/api/belts` | any | Belt list with current build |
+| GET | `/api/belts/:id` | any | Drill-down: active builds, item usage, today's tally, recent history |
+| GET | `/api/builds` | any | History, filterable by belt/model/status/date, paginated |
+| GET | `/api/builds/:id` | any | Detail incl. full status-event trail and item usage |
+| POST | `/api/builds` | operator | Start a build |
+| POST | `/api/builds/:id/pause` | operator | Shelve; frees the belt |
+| POST | `/api/builds/:id/resume` | operator | 409 if the belt is occupied |
+| POST | `/api/builds/:id/complete` | operator | Terminal |
+| PATCH | `/api/builds/:id` | operator | Quantity/target/notes; rejected once completed |
+| POST | `/api/builds/:id/items` | operator | Record item usage |
+| GET/POST/PATCH | `/api/catalog/models`, `/api/catalog/items` | read: any, write: owner | Admin-UI backing |
+| PUT | `/api/catalog/models/:id/bom` | owner | Replaces a model's BOM atomically |
+
+**Realtime**: clients authenticate with the same session cookie during the Socket.IO handshake
+(unauthenticated sockets are refused). On connect the server pushes `dashboard:snapshot`, and every
+mutation rebroadcasts the full snapshot. Recomputing the whole snapshot is deliberate — at ~10 belts
+it's cheap, and it stops the TV from drifting out of sync after a partial update or a reconnect.
+
+**Auth choices**: passwords use `node:crypto` scrypt with per-user salts and timing-safe comparison —
+no native module to compile, which keeps the air-gapped Docker build simple. Login runs a verification
+even when the username doesn't exist, so a bad username and a bad password take similar time.
+
+### Verified in step 2
+
+- 20 HTTP checks: auth boundaries (401/403 for wrong password, no cookie, operator-writing-catalog,
+  owner-starting-builds), the full lifecycle, `BELT_BUSY` 409s on double-start and on resume-while-
+  occupied, terminal-state rejection, and validation errors.
+- 4 realtime checks: unauthenticated socket refused, snapshot on connect, mutation broadcast, and
+  belt returning to idle with today's tally updated.
+- Compiled (`dist/`) artifact boots and serves — not just `tsx` dev mode.
+
+### Known gaps to close before go-live
+
+- Seeded accounts use placeholder passwords (`change-me-*`) and must be rotated.
+- No automated test suite yet — the above were driven by scripts, not committed tests.
+- Rate limiting on `/api/auth/login` not yet added.

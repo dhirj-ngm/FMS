@@ -1,0 +1,36 @@
+{
+  "name": "fms",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Factory Floor Live Visibility & Data Logging System",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f db",
+    "db:migrate": "prisma migrate dev --schema apps/api/prisma/schema.prisma",
+    "db:deploy": "prisma migrate deploy --schema apps/api/prisma/schema.prisma",
+    "db:generate": "prisma generate --schema apps/api/prisma/schema.prisma",
+    "db:studio": "prisma studio --schema apps/api/prisma/schema.prisma",
+    "dev:api": "tsx watch apps/api/src/index.ts",
+    "build:api": "tsc -p apps/api/tsconfig.json",
+    "start:api": "node apps/api/dist/index.js",
+    "typecheck": "tsc -p apps/api/tsconfig.json --noEmit",
+    "db:seed": "tsx apps/api/src/seed.ts"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "allowScripts": {
+    "prisma@7.10.0": true,
+    "@prisma/engines@7.10.0": true,
+    "esbuild@0.28.2": true
+  },
+  "devDependencies": {
+    "dotenv": "17.2.3",
+    "prisma": "7.10.0",
+    "socket.io-client": "4.8.3"
+  }
+}

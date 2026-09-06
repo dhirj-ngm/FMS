@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  OPERATOR
+  OWNER
+  SUPERVISOR
+}
+
+enum BuildStatus {
+  IN_PROGRESS
+  PAUSED
+  COMPLETED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  passwordHash String
+  displayName  String
+  role         UserRole @default(OPERATOR)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  buildsCreated BuildRecord[]      @relation("BuildCreatedBy")
+  statusEvents  BuildStatusEvent[]
+  itemUsages    BuildItemUsage[]
+
+  @@map("users")
+}
+
+model Belt {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  name      String
+  position  Int      @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  builds BuildRecord[]
+
+  @@map("belts")
+}
+
+model MachineModel {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  bomEntries BomEntry[]
+  builds     BuildRecord[]
+
+  @@map("machine_models")
+}
+
+model Item {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  name      String
+  unit      String   @default("pcs")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  bomEntries BomEntry[]
+  usages     BuildItemUsage[]
+
+  @@map("items")
+}
+
+model BomEntry {
+  id              String   @id @default(uuid())
+  machineModelId  String
+  itemId          String
+  quantityPerUnit Decimal  @db.Decimal(12, 3)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  machineModel MachineModel @relation(fields: [machineModelId], references: [id], onDelete: Cascade)
+  item         Item         @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@unique([machineModelId, itemId])
+  @@map("bom_entries")
+}
+
+model BuildRecord {
+  id                String      @id @default(uuid())
+  beltId            String
+  machineModelId    String
+  status            BuildStatus @default(IN_PROGRESS)
+  targetQuantity    Int?
+  quantityCompleted Int         @default(0)
+  notes             String?
+  startedAt         DateTime    @default(now())
+  completedAt       DateTime?
+  createdById       String
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  belt         Belt         @relation(fields: [beltId], references: [id], onDelete: Restrict)
+  machineModel MachineModel @relation(fields: [machineModelId], references: [id], onDelete: Restrict)
+  createdBy    User         @relation("BuildCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  statusEvents BuildStatusEvent[]
+  itemUsages   BuildItemUsage[]
+
+  @@index([beltId, status])
+  @@index([status, startedAt])
+  @@index([startedAt])
+  @@map("build_records")
+}
+
+model BuildStatusEvent {
+  id            String       @id @default(uuid())
+  buildRecordId String
+  fromStatus    BuildStatus?
+  toStatus      BuildStatus
+  note          String?
+  occurredAt    DateTime     @default(now())
+  actorId       String
+
+  buildRecord BuildRecord @relation(fields: [buildRecordId], references: [id], onDelete: Cascade)
+  actor       User        @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([buildRecordId, occurredAt])
+  @@map("build_status_events")
+}
+
+model BuildItemUsage {
+  id            String   @id @default(uuid())
+  buildRecordId String
+  itemId        String
+  quantityUsed  Decimal  @db.Decimal(12, 3)
+  note          String?
+  recordedAt    DateTime @default(now())
+  recordedById  String
+
+  buildRecord BuildRecord @relation(fields: [buildRecordId], references: [id], onDelete: Cascade)
+  item        Item        @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  recordedBy  User        @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([buildRecordId])
+  @@index([itemId, recordedAt])
+  @@map("build_item_usages")
+}
