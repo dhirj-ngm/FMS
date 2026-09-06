@@ -39,7 +39,12 @@ export interface DashboardBelt {
 export interface DashboardSnapshot {
   generatedAt: string;
   belts: DashboardBelt[];
-  totals: { unitsCompletedToday: number; beltsRunning: number; beltsIdle: number };
+  totals: {
+    buildsCompletedToday: number;
+    unitsCompletedToday: number;
+    beltsRunning: number;
+    beltsIdle: number;
+  };
 }
 
 export interface MachineModel {

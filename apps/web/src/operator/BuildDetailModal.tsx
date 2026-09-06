@@ -21,7 +21,6 @@ export function BuildDetailModal({ buildId, canRecord, onClose, onChanged }: Pro
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [quantity, setQuantity] = useState(0);
   const [usageItemId, setUsageItemId] = useState("");
   const [usageQuantity, setUsageQuantity] = useState("");
 
@@ -29,7 +28,6 @@ export function BuildDetailModal({ buildId, canRecord, onClose, onChanged }: Pro
     try {
       const detail = await api.build(buildId);
       setBuild(detail);
-      setQuantity(detail.quantityCompleted);
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load this build.");
@@ -75,7 +73,6 @@ export function BuildDetailModal({ buildId, canRecord, onClose, onChanged }: Pro
   }
 
   const isPaused = build.status === "PAUSED";
-  const quantityChanged = quantity !== build.quantityCompleted;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -94,45 +91,6 @@ export function BuildDetailModal({ buildId, canRecord, onClose, onChanged }: Pro
           <p className="bom-hint">Read only — this account cannot record work on belts.</p>
         )}
 
-        <div className="field">
-          <label htmlFor="qty">
-            Units completed{build.targetQuantity ? ` (of ${build.targetQuantity})` : ""}
-          </label>
-          {canRecord ? (
-            <div className="qty-stepper">
-              <button type="button" onClick={() => setQuantity((q) => Math.max(0, q - 1))} disabled={busy}>
-                −
-              </button>
-              <input
-                id="qty"
-                type="number"
-                min="0"
-                inputMode="numeric"
-                value={quantity}
-                onChange={(e) => setQuantity(Math.max(0, Number(e.target.value) || 0))}
-              />
-              <button type="button" onClick={() => setQuantity((q) => q + 1)} disabled={busy}>
-                +
-              </button>
-            </div>
-          ) : (
-            <p className="stat-value" style={{ margin: 0 }}>
-              {build.quantityCompleted}
-            </p>
-          )}
-        </div>
-
-        {canRecord && quantityChanged && (
-          <button
-            type="button"
-            className="primary"
-            style={{ width: "100%", marginBottom: 18 }}
-            disabled={busy}
-            onClick={() => run(() => api.updateBuild(build.id, { quantityCompleted: quantity }))}
-          >
-            Save count
-          </button>
-        )}
 
         <div className="field">
           <label>Items used</label>
@@ -228,10 +186,8 @@ export function BuildDetailModal({ buildId, canRecord, onClose, onChanged }: Pro
             onClick={() => {
               // Completing is final — the API refuses any later edit, so make the
               // operator confirm rather than lose a run to a mis-tap.
-              if (!confirm(`Mark this build complete with ${quantity} unit(s)? This cannot be undone.`)) {
-                return;
-              }
-              void run(() => api.completeBuild(build.id, quantity), true);
+              if (!confirm("Mark this build complete? This cannot be undone.")) return;
+              void run(() => api.completeBuild(build.id), true);
             }}
           >
             Complete

@@ -11,7 +11,6 @@ interface Props {
 export function StartBuildModal({ belt, onClose, onStarted }: Props) {
   const [models, setModels] = useState<MachineModel[]>([]);
   const [modelId, setModelId] = useState("");
-  const [targetQuantity, setTargetQuantity] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,7 +35,6 @@ export function StartBuildModal({ belt, onClose, onStarted }: Props) {
       await api.startBuild({
         beltId: belt.id,
         machineModelId: modelId,
-        targetQuantity: targetQuantity ? Number(targetQuantity) : undefined,
         notes: notes.trim() || undefined,
       });
       onStarted();
@@ -82,18 +80,6 @@ export function StartBuildModal({ belt, onClose, onStarted }: Props) {
           </p>
         )}
 
-        <div className="field">
-          <label htmlFor="target">Order quantity (optional)</label>
-          <input
-            id="target"
-            type="number"
-            min="1"
-            inputMode="numeric"
-            value={targetQuantity}
-            onChange={(e) => setTargetQuantity(e.target.value)}
-            placeholder="How many units in this order?"
-          />
-        </div>
 
         <div className="field">
           <label htmlFor="notes">Notes (optional)</label>

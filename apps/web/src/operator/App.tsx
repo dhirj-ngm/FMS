@@ -50,7 +50,7 @@ export function App() {
       <header className="app-header">
         <h1 className="app-title">Floor Terminal</h1>
         <div className="header-meta">
-          {snapshot && <span>{snapshot.totals.unitsCompletedToday} units built today</span>}
+          {snapshot && <span>{snapshot.totals.buildsCompletedToday} built today</span>}
           <span className="conn">
             <span className={`conn-dot ${connected ? "" : "off"}`} />
             {connected ? "Live" : "Reconnecting…"}
@@ -147,15 +147,6 @@ function BeltCard({ belt, now, canRecord, onStart, onOpen }: BeltCardProps) {
               <span className="stat-label">Running</span>
               <span className="stat-value">{formatElapsed(build.startedAt, now)}</span>
             </div>
-            <div>
-              <span className="stat-label">Built</span>
-              <span className="stat-value">
-                {build.quantityCompleted}
-                {build.targetQuantity ? (
-                  <span className="model-code"> / {build.targetQuantity}</span>
-                ) : null}
-              </span>
-            </div>
           </div>
         </>
       ) : (
@@ -203,10 +194,7 @@ function BeltCard({ belt, now, canRecord, onStart, onOpen }: BeltCardProps) {
         )}
       </div>
 
-      <div className="model-code">
-        {belt.unitsCompletedToday} built today
-        {belt.buildsCompletedToday > 0 && ` · ${belt.buildsCompletedToday} run(s) finished`}
-      </div>
+      <div className="model-code">{belt.buildsCompletedToday} built today</div>
     </section>
   );
 }

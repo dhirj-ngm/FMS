@@ -44,7 +44,7 @@ export function App() {
         <div className="dash-stats">
           <div className="dash-stat">
             <span className="dash-stat-label">Built today</span>
-            <span className="dash-stat-value">{snapshot?.totals.unitsCompletedToday ?? "—"}</span>
+            <span className="dash-stat-value">{snapshot?.totals.buildsCompletedToday ?? "—"}</span>
           </div>
           <div className="dash-stat">
             <span className="dash-stat-label">Running</span>
@@ -108,10 +108,8 @@ function Tile({
           <div className="tile-elapsed">{formatElapsed(build.startedAt, now)}</div>
           <div className="tile-foot">
             <span>
-              <span className="tile-count">{build.quantityCompleted}</span>
-              {build.targetQuantity ? ` / ${build.targetQuantity}` : ""} built
+              <span className="tile-count">{belt.buildsCompletedToday}</span> built today
             </span>
-            <span>{belt.unitsCompletedToday} today</span>
           </div>
         </>
       ) : (
@@ -124,7 +122,7 @@ function Tile({
             </span>
           )}
           <div className="tile-foot">
-            <span>{belt.unitsCompletedToday} built today</span>
+            <span>{belt.buildsCompletedToday} built today</span>
           </div>
         </>
       )}
@@ -207,7 +205,7 @@ function BeltPanel({ beltId, now, onClose }: { beltId: string; now: number; onCl
           </div>
 
           <div>
-            <h3>Finished today · {detail?.today.unitsCompleted ?? 0} units</h3>
+            <h3>Finished today · {detail?.today.buildsCompleted ?? 0}</h3>
             {detail && detail.today.builds.length > 0 ? (
               <ul className="panel-list">
                 {detail.today.builds.map((build) => (
@@ -217,7 +215,6 @@ function BeltPanel({ beltId, now, onClose }: { beltId: string; now: number; onCl
                       <span className="tile-code">({build.machineModel.code})</span>
                     </span>
                     <span className="qty">
-                      {build.quantityCompleted} ·{" "}
                       {build.completedAt
                         ? new Date(build.completedAt).toLocaleTimeString([], {
                             hour: "2-digit",

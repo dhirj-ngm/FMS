@@ -397,3 +397,25 @@ Option 1 is the recommendation; not yet implemented.
 **Not verified: neither UI has been opened in a browser by me** — no browser automation in this
 environment. Data contracts, module transforms, typechecking and production builds are verified;
 rendering and live repaint are not.
+
+## 14. One build record = one product (revision after first demo run)
+
+Removed the order-quantity field from the start form and the units-completed stepper from the build
+dialog. **Client feedback, and it reflects how the floor actually works:** nobody knows the belt's
+target at the start of a run, and the operator doesn't count up during one. A product is either
+finished (Complete) or set aside (Shelve), and then the next entry begins.
+
+So a build record now represents a single product. The day's output is the number of *completed build
+records*, not a summed quantity — `totals.buildsCompletedToday` is what both UIs display.
+
+`quantityCompleted` and `targetQuantity` remain on `build_records` and in the API, unused by the UI.
+Left in place rather than migrated away: the columns cost nothing, and batch quantities are a plausible
+V2 topic alongside the admin form designer. If V2 confirms they aren't wanted, drop them then.
+
+## 15. Owner terminal vs dashboard — V2 scope
+
+The operator terminal and the TV dashboard currently show the owner the same information, which is
+fine for the first presentation. What the admin side actually needs, and does **not** have yet, is the
+ability to **design the entry forms the operator fills in** — deferred to V2 by agreement. That pairs
+naturally with the catalog admin UI (§4a) and the customer/order-reference question (§5), since all
+three are about the client shaping their own data capture once they've seen V1 work.

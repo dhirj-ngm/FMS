@@ -26,7 +26,13 @@ export interface DashboardBelt {
 export interface DashboardSnapshot {
   generatedAt: string;
   belts: DashboardBelt[];
-  totals: { unitsCompletedToday: number; beltsRunning: number; beltsIdle: number };
+  totals: {
+    /** Finished build records — one record is one product, so this is the day's output. */
+    buildsCompletedToday: number;
+    unitsCompletedToday: number;
+    beltsRunning: number;
+    beltsIdle: number;
+  };
 }
 
 export async function getDashboardSnapshot(now: Date = new Date()): Promise<DashboardSnapshot> {
@@ -86,6 +92,7 @@ export async function getDashboardSnapshot(now: Date = new Date()): Promise<Dash
     generatedAt: now.toISOString(),
     belts: dashboardBelts,
     totals: {
+      buildsCompletedToday: dashboardBelts.reduce((sum, b) => sum + b.buildsCompletedToday, 0),
       unitsCompletedToday: dashboardBelts.reduce((sum, b) => sum + b.unitsCompletedToday, 0),
       beltsRunning,
       beltsIdle: dashboardBelts.length - beltsRunning,
