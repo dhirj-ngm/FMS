@@ -112,6 +112,15 @@ All writes are immediate + transactional — status is a field, never a "held un
   (waiting on a missing component) and *releases* the belt, so it does not block a new build from starting.
   A useful side effect: resuming a paused build correctly fails if another build has since taken the belt.
   Enforced by a DB partial unique index, not just app logic.
+- **Customer / order reference — ASK THE CLIENT.** During the first hands-on test of the operator
+  terminal, the free-text Notes field was used to record `company - Micon`, i.e. the customer a build
+  is for. If builds routinely belong to a named customer or order, that belongs in its own field on
+  `build_records`, not in Notes: free text can't be filtered, grouped, or counted, which directly
+  undercuts the owner's "look back on past records" goal. Deliberately deferred rather than guessed —
+  the client may already track orders in Tally, in which case the useful thing is a reference number
+  that links the two rather than a duplicate customer list. Cheap to add now (one migration and a
+  form field); much more disruptive after go-live once history exists without it. V1 keeps Notes as
+  free text in the meantime.
 - Reporting: what does "look back on past records" need concretely — filter by date/belt/model/operator?
   Exportable (CSV/Excel/PDF)? Printable?
 - Alerting: does the owner want visual flags for e.g. "paused too long" / "no belt activity", or is status
