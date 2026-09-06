@@ -1,0 +1,404 @@
+:root {
+  --bg: #0f1419;
+  --surface: #1a222c;
+  --surface-raised: #232d3a;
+  --border: #33404f;
+  --text: #e8eef4;
+  --text-dim: #93a4b6;
+  --running: #2ea043;
+  --running-dim: #12331d;
+  --paused: #d29922;
+  --paused-dim: #33280d;
+  --idle: #4d5c6e;
+  --danger: #da3633;
+  --accent: #2f81f7;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  /* Floor terminal: read at arm's length, often in poor light. */
+  font-size: 17px;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text);
+  /* Large hit targets — this gets used with gloves on. */
+  min-height: 48px;
+  padding: 0 20px;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+button.success {
+  background: var(--running);
+  border-color: var(--running);
+  color: #fff;
+  font-weight: 600;
+}
+
+button.warn {
+  background: var(--paused);
+  border-color: var(--paused);
+  color: #1a1200;
+  font-weight: 600;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  min-height: 48px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--text-dim);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.field {
+  margin-bottom: 18px;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.app-title {
+  font-size: 19px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.header-meta {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  color: var(--text-dim);
+  font-size: 15px;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  text-decoration: underline;
+  min-height: auto;
+  padding: 0;
+}
+
+.conn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.conn-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--running);
+}
+
+.conn-dot.off {
+  background: var(--danger);
+}
+
+main {
+  padding: 24px;
+  max-width: 1500px;
+  margin: 0 auto;
+}
+
+.belt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 16px;
+}
+
+.belt-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--idle);
+  border-radius: 10px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 190px;
+}
+
+.belt-card.running {
+  border-left-color: var(--running);
+}
+
+.belt-card.paused {
+  border-left-color: var(--paused);
+}
+
+.belt-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.belt-name {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.badge {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 4px 9px;
+  border-radius: 20px;
+  background: var(--idle);
+  color: #fff;
+}
+
+.badge.running {
+  background: var(--running-dim);
+  color: var(--running);
+  border: 1px solid var(--running);
+}
+
+.badge.paused {
+  background: var(--paused-dim);
+  color: var(--paused);
+  border: 1px solid var(--paused);
+}
+
+.model-name {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.model-code {
+  color: var(--text-dim);
+  font-size: 14px;
+}
+
+.stat-row {
+  display: flex;
+  gap: 22px;
+}
+
+.stat-label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.stat-value {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.idle-note {
+  color: var(--text-dim);
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.card-actions button {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+.shelved {
+  border-top: 1px dashed var(--border);
+  padding-top: 10px;
+  font-size: 14px;
+  color: var(--text-dim);
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 50;
+}
+
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 26px;
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.modal h2 {
+  margin: 0 0 6px;
+  font-size: 21px;
+}
+
+.modal-sub {
+  color: var(--text-dim);
+  margin: 0 0 22px;
+  font-size: 15px;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+.error {
+  background: #3d1513;
+  border: 1px solid var(--danger);
+  color: #ffb3b0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+.login-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.login-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 34px;
+  width: 100%;
+  max-width: 400px;
+}
+
+.login-card h1 {
+  margin: 0 0 4px;
+  font-size: 23px;
+}
+
+.login-card p {
+  color: var(--text-dim);
+  margin: 0 0 26px;
+}
+
+.usage-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+  font-size: 15px;
+}
+
+.usage-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.usage-qty {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+
+.qty-stepper {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.qty-stepper button {
+  min-width: 60px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.qty-stepper input {
+  text-align: center;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--text-dim);
+}
+
+.bom-hint {
+  font-size: 14px;
+  color: var(--text-dim);
+  margin-top: -8px;
+  margin-bottom: 18px;
+}

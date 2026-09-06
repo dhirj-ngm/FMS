@@ -307,3 +307,41 @@ the Node process auto-restarts the container back to healthy (`RestartCount` 0 �
 
 Still open for deployment: no `docker save`/registry-mirror pipeline yet, no backup sidecar, and the
 seeded placeholder passwords still need rotating.
+
+## 12. Operator Terminal (step 3)
+
+`apps/web` — React 19 + Vite 8, one codebase with two entry points (`index.html` → operator
+terminal, `dashboard.html` → TV dashboard, built in step 4). Run with `npm run dev:web`.
+
+Dev serves through a Vite proxy to the API rather than enabling CORS, so the session cookie behaves
+in development exactly as it will in production, where both come off the one on-site server.
+
+**Design decisions for a workshop floor**, not a desk:
+- 48px minimum touch targets and 17px base text — used standing, at arm's length, sometimes gloved.
+- Dark high-contrast palette; belt state is carried by colour *and* a text badge, so it survives a
+  glance and doesn't depend on colour vision.
+- One screen shows all belts. Starting or updating a build is a single tap from that screen — no
+  navigation, no nested menus.
+- Completing a build asks for confirmation, because the API refuses every later edit and a mis-tap
+  would otherwise cost a run.
+- Elapsed time ticks client-side between snapshots so the display never looks frozen, but the value
+  still originates from the API's duration definition.
+- The UI disables actions the signed-in role can't perform, and the API independently refuses them —
+  verified, so the disabled button is a convenience rather than the control.
+
+### Placeholder catalog
+
+`npm run db:seed:demo` loads the invented catalog: 3 models (Bench Scale 30kg, Platform Scale 500kg,
+Weighbridge 10T) sharing 14 components with per-model BOMs. Deliberately a **separate** script from
+`db:seed`, so a real deployment cannot pick it up by accident. Names are generic and unprefixed by
+request; the separation, not the naming, is what keeps it out of production.
+
+### Verified in step 3
+
+18 UI-contract checks against the running stack, asserting every field the components read and
+walking the full operator flow (login → start → count → item usage → shelve → resume → complete →
+belt returns to idle with today's tally updated), plus confirming the API refuses an owner's write
+independently of the UI.
+
+**Not yet verified: the UI has not been opened in a browser.** Layout, rendering, and live socket
+updates in the page are unconfirmed — the checks above prove the data contract, not the visuals.

@@ -20,7 +20,11 @@
     "typecheck": "tsc -p apps/api/tsconfig.json --noEmit",
     "db:seed": "tsx apps/api/src/seed.ts",
     "test:db": "tsx apps/api/tests/prepare.ts",
-    "test": "npm run test:db && node --import tsx --import ./apps/api/tests/setup.ts --test --test-concurrency=1 apps/api/tests/*.test.ts"
+    "test": "npm run test:db && node --import tsx --import ./apps/api/tests/setup.ts --test --test-concurrency=1 apps/api/tests/*.test.ts",
+    "dev:web": "npm run dev --workspace @fms/web",
+    "build:web": "npm run build --workspace @fms/web",
+    "db:seed:demo": "tsx apps/api/src/seed-demo.ts",
+    "typecheck:web": "tsc -b apps/web/tsconfig.json"
   },
   "engines": {
     "node": ">=20"

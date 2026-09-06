@@ -10,3 +10,5 @@ npm-debug.log*
 .idea/
 backups/
 apps/api/generated/
+apps/web/dist/
+apps/web/*.tsbuildinfo
