@@ -18,7 +18,9 @@
     "build:api": "tsc -p apps/api/tsconfig.json",
     "start:api": "node apps/api/dist/index.js",
     "typecheck": "tsc -p apps/api/tsconfig.json --noEmit",
-    "db:seed": "tsx apps/api/src/seed.ts"
+    "db:seed": "tsx apps/api/src/seed.ts",
+    "test:db": "tsx apps/api/tests/prepare.ts",
+    "test": "npm run test:db && node --import tsx --import ./apps/api/tests/setup.ts --test --test-concurrency=1 apps/api/tests/*.test.ts"
   },
   "engines": {
     "node": ">=20"
@@ -29,8 +31,10 @@
     "esbuild@0.28.2": true
   },
   "devDependencies": {
-    "dotenv": "17.2.3",
     "prisma": "7.10.0",
     "socket.io-client": "4.8.3"
+  },
+  "dependencies": {
+    "dotenv": "17.2.3"
   }
 }

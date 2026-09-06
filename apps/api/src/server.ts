@@ -17,10 +17,7 @@ import { getDashboardSnapshot } from "./services/dashboard.js";
 
 export async function buildServer(): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: {
-      level: env.NODE_ENV === "production" ? "info" : "debug",
-      ...(env.NODE_ENV === "production" ? {} : { transport: undefined }),
-    },
+    logger: env.NODE_ENV === "test" ? false : { level: env.NODE_ENV === "production" ? "info" : "debug" },
     trustProxy: true,
   });
 

@@ -18,5 +18,27 @@ services:
       retries: 5
       start_period: 10s
 
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: fms-api:${FMS_VERSION:-dev}
+    container_name: fms-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      # Reaches Postgres over the compose network, not the host port mapping.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-fms}:${POSTGRES_PASSWORD:-fms_dev_password}@db:5432/${POSTGRES_DB:-fms}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      PORT: 3000
+      HOST: 0.0.0.0
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    ports:
+      - "${API_PORT:-3000}:3000"
+
 volumes:
   fms_db_data:

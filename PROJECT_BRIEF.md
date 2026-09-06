@@ -265,3 +265,45 @@ even when the username doesn't exist, so a bad username and a bad password take 
 - Seeded accounts use placeholder passwords (`change-me-*`) and must be rotated.
 - No automated test suite yet — the above were driven by scripts, not committed tests.
 - Rate limiting on `/api/auth/login` not yet added.
+
+## 10. Tests
+
+`npm test` — 48 tests, Node's built-in runner (no test framework dependency, which keeps the
+air-gapped image lean). Integration tests run against **real Postgres in a separate `fms_test`
+database**, created and migrated automatically by `npm run test:db`. They are not mocked: the belt
+lifecycle rules live in database constraints, so a mocked store would pass while production failed.
+
+Coverage: duration semantics (including the deliberate "paused time counts" V1 behaviour), status
+transition rules, password hashing, auth boundaries and role separation, the full build lifecycle
+including `BELT_BUSY` conflicts, item usage, catalog/BOM handling, and dashboard tallies.
+
+Test files share one database, so the runner is pinned to `--test-concurrency=1`. Removing that flag
+makes the suites clobber each other's fixtures.
+
+The suite was checked against a deliberate regression (making `COMPLETED` non-terminal): 3 tests
+failed at both unit and integration level, confirming it detects real breakage rather than just passing.
+
+## 11. Containerisation
+
+`docker compose up -d` runs the whole stack. `apps/api/Dockerfile` is a multi-stage build on
+`node:26-bookworm-slim`, running as the non-root `node` user under `tini`.
+
+Notes worth keeping:
+- **Debian, not Alpine** — Prisma's engines are glibc/openssl-3 builds; musl variants invite runtime
+  surprises on a machine nobody can easily debug once it's on the factory floor.
+- **`openssl` is installed explicitly.** Without it Prisma warns it cannot detect the libssl version
+  and silently falls back to an openssl-1.1.x engine.
+- **`prisma generate` runs with a placeholder `DATABASE_URL`** at build time. The config resolves the
+  variable eagerly even though `generate` never opens a connection; the real URL comes from the
+  environment at runtime.
+- **Migrations run on every boot** via `docker-entrypoint.sh` (`prisma migrate deploy`, a no-op when
+  current). Nobody is going to SSH in after a power cut to run them by hand.
+- `JWT_SECRET` has no default in compose — the stack refuses to start without one, rather than
+  quietly booting with a guessable key.
+
+Verified: image builds, stack boots healthy, the full HTTP flow behaves identically to the host run,
+SIGTERM shuts down cleanly in ~1s with exit code 0 (graceful shutdown, not a force-kill), and killing
+the Node process auto-restarts the container back to healthy (`RestartCount` 0 → 1).
+
+Still open for deployment: no `docker save`/registry-mirror pipeline yet, no backup sidecar, and the
+seeded placeholder passwords still need rotating.
