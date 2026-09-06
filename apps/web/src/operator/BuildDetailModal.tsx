@@ -4,11 +4,18 @@ import type { BuildDetail, Item } from "../shared/types";
 
 interface Props {
   buildId: string;
+  /**
+   * Whether the signed-in account may record work. Viewing a build is allowed for
+   * every role, so this hides the controls rather than the whole dialog. The API
+   * refuses these writes independently — this keeps the UI from offering an
+   * action that would only fail.
+   */
+  canRecord: boolean;
   onClose: () => void;
   onChanged: () => void;
 }
 
-export function BuildDetailModal({ buildId, onClose, onChanged }: Props) {
+export function BuildDetailModal({ buildId, canRecord, onClose, onChanged }: Props) {
   const [build, setBuild] = useState<BuildDetail | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -83,29 +90,39 @@ export function BuildDetailModal({ buildId, onClose, onChanged }: Props) {
 
         {error && <div className="error">{error}</div>}
 
+        {!canRecord && (
+          <p className="bom-hint">Read only — this account cannot record work on belts.</p>
+        )}
+
         <div className="field">
           <label htmlFor="qty">
             Units completed{build.targetQuantity ? ` (of ${build.targetQuantity})` : ""}
           </label>
-          <div className="qty-stepper">
-            <button type="button" onClick={() => setQuantity((q) => Math.max(0, q - 1))} disabled={busy}>
-              −
-            </button>
-            <input
-              id="qty"
-              type="number"
-              min="0"
-              inputMode="numeric"
-              value={quantity}
-              onChange={(e) => setQuantity(Math.max(0, Number(e.target.value) || 0))}
-            />
-            <button type="button" onClick={() => setQuantity((q) => q + 1)} disabled={busy}>
-              +
-            </button>
-          </div>
+          {canRecord ? (
+            <div className="qty-stepper">
+              <button type="button" onClick={() => setQuantity((q) => Math.max(0, q - 1))} disabled={busy}>
+                −
+              </button>
+              <input
+                id="qty"
+                type="number"
+                min="0"
+                inputMode="numeric"
+                value={quantity}
+                onChange={(e) => setQuantity(Math.max(0, Number(e.target.value) || 0))}
+              />
+              <button type="button" onClick={() => setQuantity((q) => q + 1)} disabled={busy}>
+                +
+              </button>
+            </div>
+          ) : (
+            <p className="stat-value" style={{ margin: 0 }}>
+              {build.quantityCompleted}
+            </p>
+          )}
         </div>
 
-        {quantityChanged && (
+        {canRecord && quantityChanged && (
           <button
             type="button"
             className="primary"
@@ -136,7 +153,7 @@ export function BuildDetailModal({ buildId, onClose, onChanged }: Props) {
             <p className="bom-hint">Nothing recorded yet.</p>
           )}
 
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8 }} hidden={!canRecord}>
             <select
               value={usageItemId}
               onChange={(e) => setUsageItemId(e.target.value)}
@@ -182,29 +199,31 @@ export function BuildDetailModal({ buildId, onClose, onChanged }: Props) {
             Close
           </button>
 
-          {isPaused ? (
-            <button
-              type="button"
-              className="success"
-              disabled={busy}
-              onClick={() => run(() => api.resumeBuild(build.id), true)}
-            >
-              Resume on belt
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="warn"
-              disabled={busy}
-              onClick={() => run(() => api.pauseBuild(build.id), true)}
-            >
-              Shelve
-            </button>
-          )}
+          {canRecord &&
+            (isPaused ? (
+              <button
+                type="button"
+                className="success"
+                disabled={busy}
+                onClick={() => run(() => api.resumeBuild(build.id), true)}
+              >
+                Resume on belt
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="warn"
+                disabled={busy}
+                onClick={() => run(() => api.pauseBuild(build.id), true)}
+              >
+                Shelve
+              </button>
+            ))}
 
           <button
             type="button"
             className="success"
+            hidden={!canRecord}
             disabled={busy}
             onClick={() => {
               // Completing is final — the API refuses any later edit, so make the

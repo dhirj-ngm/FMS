@@ -113,6 +113,52 @@ describe("role boundaries", () => {
     assert.equal(response.statusCode, 403);
   });
 
+  // The UI hides these controls from read-only accounts, but the hiding is a
+  // courtesy. The server is the actual control, so assert every write path a
+  // read-only account could reach by other means is refused.
+  it("stops the owner from acting on an existing build", async () => {
+    const started = await app.inject({
+      method: "POST",
+      url: "/api/builds",
+      cookies: asUser(fx.operator.cookie),
+      payload: { beltId: fx.belts[0]!.id, machineModelId: fx.model.id },
+    });
+    const buildId = started.json().id;
+
+    const writes = [
+      { method: "POST" as const, url: `/api/builds/${buildId}/pause`, payload: {} },
+      { method: "POST" as const, url: `/api/builds/${buildId}/resume`, payload: {} },
+      { method: "POST" as const, url: `/api/builds/${buildId}/complete`, payload: {} },
+      { method: "PATCH" as const, url: `/api/builds/${buildId}`, payload: { quantityCompleted: 99 } },
+      {
+        method: "POST" as const,
+        url: `/api/builds/${buildId}/items`,
+        payload: { itemId: fx.item.id, quantityUsed: 1 },
+      },
+    ];
+
+    for (const write of writes) {
+      const response = await app.inject({ ...write, cookies: asUser(fx.owner.cookie) });
+      assert.equal(response.statusCode, 403, `${write.method} ${write.url} should be refused`);
+    }
+  });
+
+  it("still lets the owner view a build", async () => {
+    const started = await app.inject({
+      method: "POST",
+      url: "/api/builds",
+      cookies: asUser(fx.operator.cookie),
+      payload: { beltId: fx.belts[0]!.id, machineModelId: fx.model.id },
+    });
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/api/builds/${started.json().id}`,
+      cookies: asUser(fx.owner.cookie),
+    });
+    assert.equal(response.statusCode, 200);
+  });
+
   it("lets the owner manage the catalog", async () => {
     const response = await app.inject({
       method: "POST",

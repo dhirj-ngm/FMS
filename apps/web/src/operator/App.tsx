@@ -106,6 +106,7 @@ export function App() {
       {openBuildId && (
         <BuildDetailModal
           buildId={openBuildId}
+          canRecord={canRecord}
           onClose={() => setOpenBuildId(null)}
           onChanged={refresh}
         />
@@ -180,11 +181,16 @@ function BeltCard({ belt, now, canRecord, onStart, onOpen }: BeltCardProps) {
       )}
 
       <div className="card-actions">
-        {/* A green button that silently does nothing reads as broken. Accounts that
-            can't record work get a plainly inert control instead. */}
+        {/* Viewing is allowed for every role; only recording work is restricted. So
+            read-only accounts still get in, they just land on a read-only dialog. */}
         {!canRecord ? (
-          <button type="button" className="ghost" disabled>
-            View only
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => build && onOpen(build.id)}
+            disabled={!build}
+          >
+            {build ? "View" : "Nothing to view"}
           </button>
         ) : build ? (
           <button type="button" className="primary" onClick={() => onOpen(build.id)}>
