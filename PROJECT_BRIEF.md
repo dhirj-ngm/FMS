@@ -446,3 +446,49 @@ leaving the building. A stakeholder watching an online demo will otherwise assum
 - Rotate the `change-me-*` passwords before showing the login screen on a shared display.
 
 Hands-on access for the stakeholder is planned **after** the presentation, not during — see §17.
+
+## 17. Delivery & shipping to site
+
+There is no download link for an air-gapped factory. The software arrives physically, or someone
+carries it in. Decisions so far:
+
+- **Server hardware: the client already has one.** This removes the "ship a pre-configured mini PC"
+  option, which was otherwise the lowest-risk path, and replaces it with a dependency on a machine
+  nobody on this project has seen yet.
+- **Updates: ask the client whether a temporary phone hotspot during a maintenance window is
+  acceptable.** If yes, iterative delivery becomes viable without giving the site permanent internet,
+  and support stops requiring a courier or a trip. This is a common compromise and worth asking early,
+  because the answer shapes the whole support model.
+
+### ⚠️ Blocking unknown: what is that server?
+
+The deployment path cannot be planned until this is answered. **Ask before committing to any date:**
+
+1. **OS and version?** Windows Server, or Linux, and which? This decides everything below.
+2. **What else runs on it already?** If it hosts Tally, accounts, or a file share, installing Docker on
+   a business-critical box is a real risk. A dedicated machine may be safer even though one exists.
+3. **Can Docker be installed?** On Windows this means Docker Desktop (WSL2, admin rights, and a licence
+   check — free for a company this size, but confirm) or a switch to a native Node + Postgres install,
+   which is a different delivery path entirely. On an older Linux, installing Docker normally wants
+   internet, which the site does not have — packages may need carrying in too.
+4. **Specs and free disk?** The stack is light, but Postgres plus nightly backups need headroom.
+5. **Does it come back up by itself after a power cut?** A BIOS "restore on AC power loss" setting.
+   `restart: unless-stopped` is worthless if the machine never powers on again.
+6. **Is it on the UPS?** And how much runtime does the UPS actually give?
+7. **Static IP?** The operator terminal and the TV both need a fixed address to point at.
+8. **Who administers it, and is there an admin password?** Needed on the day, not discovered on the day.
+9. **Can an external USB drive stay attached** for nightly backups?
+
+### Handover, whenever it happens
+
+What travels matters as much as how: a one-page runbook (restart, restore, what to do if the TV is
+blank), rotated credentials, a **tested** restore — not an assumed one — and the senior engineer
+trained on the terminal.
+
+### Revisiting the "local air-gapped mirror" decision (§4a)
+
+Now that the system is built, that choice looks over-engineered for a **single** server. A registry
+mirror is another service to maintain on a machine nobody administers, and images still have to reach
+it by USB. `docker save` → USB → `docker load`, plus a one-command update script, has fewer moving
+parts and fails more visibly. A mirror only earns its keep across many machines. **Recommend switching
+to the USB image kit** unless the client turns out to have more machines in scope.
