@@ -1,6 +1,6 @@
 # Factory Floor Live Visibility & Data Logging System
 
-Status: **In development** — build order steps 1 (schema + migrations) and 2 (API + WebSocket) complete and verified
+Status: **In development** — build order steps 1–4 complete (schema, API + WebSocket, operator terminal, TV dashboard)
 Last updated: 2026-09-07
 
 ## 1. Problem & Context
