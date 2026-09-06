@@ -354,3 +354,46 @@ independently of the UI.
 
 **Not yet verified: the UI has not been opened in a browser.** Layout, rendering, and live socket
 updates in the page are unconfirmed — the checks above prove the data contract, not the visuals.
+
+## 13. TV Dashboard (step 4)
+
+`apps/web` second entry point (`dashboard.html` → `npm run dev:web`, then /dashboard.html). Read-only;
+shares the same socket hook and API client as the operator terminal, so there is no second copy of the
+live-update logic to drift.
+
+**Built for a wall, not a desk:**
+- All sizing is in `vw` units, so the same build is legible on a 32" monitor and a 65" TV without
+  per-device tuning. 5×2 grid fits ten belts on one 16:9 screen with no scrolling.
+- Each tile leads with elapsed time at ~2.5vw — the number the owner glances for from across a room.
+- Belt state is carried by a coloured top edge *and* a text badge, as on the terminal.
+- Clicking a belt opens a detail panel (items used on the current run, what finished today). It
+  **closes itself after 60 seconds** — a click-in on a wall display is nobody's session, and the
+  default state should be the floor overview.
+- The panel re-fetches every 10s while open, so nobody reads a frozen number off the wall.
+- The connection dot pulses when disconnected, so a dead link is visible from a distance rather than
+  silently showing stale data.
+
+### Bug caught during step 4
+
+`activeBuilds` returns the running build *and* any shelved ones, oldest first. A belt that was shelved
+and then restarted therefore lists the shelved build **first**, so reading `activeBuilds[0]` labelled a
+shelved build as "running". Now selected by status rather than position, and shelved builds are shown
+separately. Found only because the demo data included a shelve-then-restart on the same belt — the
+exact scenario the client will hit routinely.
+
+### Deployment gap: the kiosk session
+
+`SESSION_TTL` defaults to **12h**, so the always-on dashboard PC will eventually drop to a login form
+on the owner's TV until somebody signs it in again. That is not acceptable for an unattended wall
+display. Options, to decide before go-live:
+1. A dedicated read-only display account with a long `SESSION_TTL` (simple; the credential lives on the
+   kiosk machine, which is inside the locked office on a LAN with no internet).
+2. Bind the dashboard to the kiosk machine's IP and skip auth for that origin (no stored credential,
+   but a weaker boundary).
+3. Keep 12h and accept a daily manual sign-in (rejected — defeats the point of an always-on display).
+
+Option 1 is the recommendation; not yet implemented.
+
+**Not verified: neither UI has been opened in a browser by me** — no browser automation in this
+environment. Data contracts, module transforms, typechecking and production builds are verified;
+rendering and live repaint are not.

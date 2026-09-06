@@ -95,3 +95,24 @@ export interface BuildDetail {
   statusEvents: StatusEvent[];
   itemUsages: ItemUsage[];
 }
+
+export interface BeltDetail {
+  belt: { id: string; code: string; name: string };
+  activeBuilds: (BuildDetail & { durationMs: number })[];
+  today: {
+    unitsCompleted: number;
+    buildsCompleted: number;
+    builds: {
+      id: string;
+      quantityCompleted: number;
+      completedAt: string | null;
+      machineModel: ModelRef;
+    }[];
+  };
+  recentlyCompleted: {
+    id: string;
+    quantityCompleted: number;
+    completedAt: string | null;
+    machineModel: ModelRef;
+  }[];
+}

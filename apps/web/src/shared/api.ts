@@ -1,4 +1,5 @@
 import type {
+  BeltDetail,
   BomEntry,
   BuildDetail,
   DashboardSnapshot,
@@ -72,6 +73,8 @@ export const api = {
   items: () => request<Item[]>("/catalog/items"),
 
   build: (id: string) => request<BuildDetail>(`/builds/${id}`),
+
+  beltDetail: (id: string) => request<BeltDetail>(`/belts/${id}`),
 
   startBuild: (input: {
     beltId: string;
