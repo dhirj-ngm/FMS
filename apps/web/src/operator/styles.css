@@ -409,3 +409,101 @@ main {
   margin-top: -8px;
   margin-bottom: 18px;
 }
+
+/* --- catalog admin ------------------------------------------------------- */
+/* Wider than the build dialogs: this is a list-editing screen, and the owner is
+   likely on a laptop rather than the floor touchscreen. */
+.modal.catalog {
+  max-width: 42rem;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid #26324a;
+}
+
+.tab {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: #94a3b8;
+  padding: 0.5rem 0.9rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tab.active {
+  color: #e2e8f0;
+  border-bottom-color: #38bdf8;
+}
+
+.catalog-list {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.catalog-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid #1e293b;
+}
+
+/* Hidden entries stay legible — the owner needs to find one to bring it back —
+   but must not read as available to the floor. */
+.catalog-row.hidden .catalog-name,
+.catalog-row.hidden .model-code {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.catalog-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.catalog-name {
+  font-weight: 600;
+}
+
+.catalog-actions {
+  display: flex;
+  gap: 0.9rem;
+  flex-shrink: 0;
+}
+
+.catalog-add {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  padding-top: 0.75rem;
+  border-top: 1px solid #1e293b;
+}
+
+.catalog-add .field {
+  margin: 0;
+}
+
+.catalog-add .field.grow {
+  flex: 1;
+  min-width: 9rem;
+}
+
+.catalog-add .field.narrow input {
+  width: 5rem;
+}
+
+.bom-qty {
+  width: 6rem;
+  flex-shrink: 0;
+}

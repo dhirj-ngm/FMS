@@ -3,6 +3,7 @@ import { api, AUTH_STALE_EVENT } from "../shared/api";
 import type { DashboardBelt, SessionUser } from "../shared/types";
 import { formatElapsed, useDashboard, useTicker } from "../shared/useDashboard";
 import { BuildDetailModal } from "./BuildDetailModal";
+import { CatalogModal } from "./CatalogModal";
 import { Login } from "./Login";
 import { StartBuildModal } from "./StartBuildModal";
 import "./styles.css";
@@ -12,6 +13,7 @@ export function App() {
   const [checking, setChecking] = useState(true);
   const [startOn, setStartOn] = useState<DashboardBelt | null>(null);
   const [openBuildId, setOpenBuildId] = useState<string | null>(null);
+  const [catalogOpen, setCatalogOpen] = useState(false);
 
   const { snapshot, connected, error, refresh } = useDashboard(user !== null);
   const now = useTicker();
@@ -44,6 +46,9 @@ export function App() {
   if (!user) return <Login onSignedIn={setUser} />;
 
   const canRecord = user.role === "OPERATOR" || user.role === "SUPERVISOR";
+  // Same accounts the API gates catalog writes on, so the button is never shown
+  // to someone the server would refuse.
+  const canEditCatalog = user.role === "OWNER" || user.role === "SUPERVISOR";
 
   return (
     <>
@@ -56,6 +61,11 @@ export function App() {
             {connected ? "Live" : "Reconnecting…"}
           </span>
           <span>{user.displayName}</span>
+          {canEditCatalog && (
+            <button type="button" className="link-button" onClick={() => setCatalogOpen(true)}>
+              Catalog
+            </button>
+          )}
           <button
             type="button"
             className="link-button"
@@ -98,6 +108,17 @@ export function App() {
           onClose={() => setStartOn(null)}
           onStarted={() => {
             setStartOn(null);
+            void refresh();
+          }}
+        />
+      )}
+
+      {catalogOpen && (
+        <CatalogModal
+          onClose={() => {
+            setCatalogOpen(false);
+            // The operator's dropdowns are fetched when their dialog opens, so a
+            // refresh here keeps the belt view honest without a page reload.
             void refresh();
           }}
         />

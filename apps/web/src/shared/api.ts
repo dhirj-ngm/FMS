@@ -90,11 +90,33 @@ export const api = {
 
   dashboard: () => request<DashboardSnapshot>("/dashboard"),
 
-  models: () => request<MachineModel[]>("/catalog/models"),
+  models: (includeInactive = false) =>
+    request<MachineModel[]>(`/catalog/models${includeInactive ? "?includeInactive=true" : ""}`),
+
+  createModel: (input: { code: string; name: string; description?: string }) =>
+    request<MachineModel>("/catalog/models", { method: "POST", body: JSON.stringify(input) }),
+
+  updateModel: (
+    id: string,
+    patch: { code?: string; name?: string; description?: string | null; isActive?: boolean },
+  ) => request<MachineModel>(`/catalog/models/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+
+  createItem: (input: { code: string; name: string; unit?: string }) =>
+    request<Item>("/catalog/items", { method: "POST", body: JSON.stringify(input) }),
+
+  updateItem: (id: string, patch: { code?: string; name?: string; unit?: string; isActive?: boolean }) =>
+    request<Item>(`/catalog/items/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+
+  saveBom: (modelId: string, entries: { itemId: string; quantityPerUnit: number }[]) =>
+    request<BomEntry[]>(`/catalog/models/${modelId}/bom`, {
+      method: "PUT",
+      body: JSON.stringify({ entries }),
+    }),
 
   modelDetail: (id: string) => request<MachineModel & { bomEntries: BomEntry[] }>(`/catalog/models/${id}`),
 
-  items: () => request<Item[]>("/catalog/items"),
+  items: (includeInactive = false) =>
+    request<Item[]>(`/catalog/items${includeInactive ? "?includeInactive=true" : ""}`),
 
   build: (id: string) => request<BuildDetail>(`/builds/${id}`),
 

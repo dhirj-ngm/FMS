@@ -765,3 +765,48 @@ Put one question to the client and let their answer decide:
 
 Until that question is answered, **the architecture does not change**. Nothing in the Railway
 deployment introduces a runtime dependency on an external service, and nothing should.
+
+## 22. Catalog admin screen (2026-09-08)
+
+Supersedes the V2 "form designer" for now, by agreement: the owner does not need dynamic fields, they
+need control of the dropdowns the operator picks from. That turned out to be UI work only — the API
+(`routes/catalog.ts`) and the `isActive` flags already existed and were already tested, and
+`StartBuildModal` was already telling the operator "an owner can add them from the admin screen" for a
+screen that did not exist.
+
+**No schema change, no migration.**
+
+Reached from a **Catalog** button in the terminal header, shown only to `OWNER` and `SUPERVISOR` — the
+same roles the API gates the writes on, so the button never appears to someone the server would refuse.
+
+- **Machine models** — add, and hide or show. Hidden models leave the operator's dropdown.
+- **Parts & materials** — add, hide or show, with a unit.
+- **Parts list (BOM)** per model — rows of part and quantity, saved atomically.
+
+### Two things the screen says out loud, because they are not obvious
+
+**Entries are hidden, never deleted.** A model used in a build last month cannot be removed without
+orphaning that history, and the database refuses it (`onDelete: Restrict`) — which is why there is no
+DELETE endpoint. Hiding takes it out of the operator's dropdown while every past record keeps its
+meaning. The admin list deliberately shows hidden entries, struck through, because this is the screen
+where you bring one back.
+
+**A parts list is a recipe, not a record.** Editing a model's BOM does not alter what past builds
+actually consumed — `build_item_usages` records that separately.
+
+### Why this matters commercially
+
+The client is withholding their real catalog until V1 earns trust (§4a). This screen turns that blocker
+into a feature: they never have to hand it over, because they enter it themselves. Worth demonstrating
+live.
+
+### Verified
+
+The exact call sequence the screen makes, against the running container: owner creates a model → it
+appears in the operator's dropdown → owner hides it → it leaves the operator's dropdown but stays in
+the owner's admin list → operator attempting to create a model gets 403. Then a parts list saved, read
+back, re-saved (replacing rather than appending), and a duplicate part rejected with 400.
+
+**Still not verified: how any of it renders.** No browser automation here. The user is testing the two
+screens in separate browsers (Zen and Chrome) and remains the only person who has actually looked at
+this.
