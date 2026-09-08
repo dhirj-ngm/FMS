@@ -561,3 +561,77 @@ Under the air-gapped assumption these were tidy-ups. With connectivity they are 
   **mini PC for the office is budgeted**, because a screen-extender mental model implies neither.
 - Who provides and pays for the internet connection, and what happens if it lapses.
 - The server survey in §17 is still unanswered and still blocking.
+
+## 19. Deployment gaps closed (2026-09-08)
+
+Three things stood between "runs on a developer machine" and "installable". All three are now done.
+
+### 19.1 The API serves the UI
+
+Until now `docker compose up` produced an API and a database and **no screens**. The UI only worked
+because Vite was serving it and proxying `/api` — and Vite is a development tool that is not in the
+deployment. The container was never able to show anybody anything.
+
+`apps/api/src/web.ts` now serves `apps/web/dist` from the API process: one origin, one port, which is
+what the session cookie already assumed. Registered from `index.ts` rather than `buildServer()`, so the
+test suite still exercises the API alone and never depends on a built UI.
+
+- Fingerprinted assets are cached `immutable`; HTML is `no-cache`, or the wall display keeps running a
+  stale build after an update with nobody there to press reload.
+- Unknown paths now return a 404 page naming both entry points. Previously `dashboard.html.` (with the
+  trailing dot) fell through to the operator terminal and silently showed the wrong screen — which is
+  exactly how it was first missed.
+- The Dockerfile builds `@fms/web` and copies only `dist` into the runtime; React and Vite are not in
+  the shipped image.
+
+### 19.2 The working day is configuration, not the host clock
+
+Timestamps are stored as `TIMESTAMP(3)` — no zone. `startOfToday()` previously used the *process*
+timezone, so it was correct on a developer machine in IST and wrong in a container, which defaults to
+UTC: the day would have rolled over at **05:30 IST** and the morning's output would have been filed
+against the previous date.
+
+It now takes the boundary from `FACTORY_TZ` (default `Asia/Kolkata`), computed with `Intl` so it does
+not care what the host clock says. Invalid zones fail at boot rather than silently falling back.
+
+**Postgres is deliberately left on UTC.** Setting `TZ` on the database container would make
+`CURRENT_TIMESTAMP` write local wall-clock into columns the application reads back as UTC, shifting
+every DB-defaulted timestamp by 5h30. The API owns the boundary; the database stores instants.
+
+The old test asserted `getHours() === 0`, which read the host clock and so passed in IST while proving
+nothing. Replaced with absolute-instant assertions plus a small-hours case; the suite now passes
+identically under `TZ=Asia/Kolkata`, `TZ=UTC` and `TZ=America/New_York`.
+
+### 19.3 Backups
+
+`ops/backup.sh` runs as a sidecar on the same compose stack — not a host cron job, because the site has
+no ops staff and `docker compose up -d` has to be the entire story. It reuses `postgres:17-alpine`,
+already on the machine, so there is nothing extra to carry in.
+
+- Plain gzipped SQL, restorable with `psql` alone, by someone working from a phone call.
+- Runs once on boot (a backup system that has never run is not a backup system), then daily at
+  `BACKUP_AT_HOUR:BACKUP_AT_MIN` on the factory clock; 14 days retained by default.
+- A dump that fails or comes back implausibly small is discarded rather than left to be mistaken for a
+  backup, and previous backups are never pruned when a run fails.
+- `npm run backup:now` takes one deliberately — do this before every update.
+- `ops/restore.sh` restores one, with a typed confirmation.
+
+**Verified:** the dump contains all 9 tables, correct row counts, and — the part that matters — both
+hand-written guarantees: the `build_records_one_in_progress_per_belt` partial unique index and the
+`completedAt` CHECK. A dump that lost those would restore data into a database that no longer protects
+itself.
+
+**Not yet verified: an actual end-to-end restore.** It needs to create and drop a scratch database, and
+that is worth doing as a deliberate drill rather than in passing. Until it is done, treat the backups as
+untested. This is the next thing to close.
+
+### 19.4 Dependency advisories
+
+`npm audit` reported 5 high-severity advisories reaching the **production** image: Prisma 7 declares the
+CLI as a peer dependency of `@prisma/client`, so `npm ci --omit=dev` still installs it — and with it
+Prisma Studio's chart libraries and a MySQL driver we never load. npm's suggested fix was downgrading
+Prisma to 6.19.3, which we will not do (§8.1).
+
+Pinned instead via `overrides`: `mysql2@3.24.4`, `lodash@4.18.1`, `deepmerge-ts@8.0.2`. Now 0
+vulnerabilities, with `prisma generate`, `migrate status` and all 52 tests confirmed still working —
+`deepmerge-ts` was a major bump inside `@prisma/config`, so that check was not a formality.

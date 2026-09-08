@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+function isValidTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: z.string().min(1),
@@ -12,6 +21,13 @@ const schema = z.object({
     .default("false")
     .transform((v) => v === "true"),
   SESSION_TTL: z.string().default("12h"),
+  // The factory's working day, which decides where "today" starts on the
+  // dashboard. Not the host's timezone: containers default to UTC, and that
+  // would roll the day over at 05:30 local and misfile the morning's output.
+  FACTORY_TZ: z
+    .string()
+    .default("Asia/Kolkata")
+    .refine(isValidTimeZone, "FACTORY_TZ must be a valid IANA time zone, e.g. Asia/Kolkata"),
 });
 
 const parsed = schema.safeParse(process.env);

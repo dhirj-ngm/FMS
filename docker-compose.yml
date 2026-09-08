@@ -3,6 +3,11 @@ services:
     image: postgres:17-alpine
     container_name: fms-db
     restart: unless-stopped
+    # TZ is deliberately NOT set here. Timestamps are stored as TIMESTAMP(3)
+    # (no zone) and the application reads them back as UTC, so a Postgres server
+    # on local time would write local wall-clock into columns interpreted as UTC
+    # and shift every DB-defaulted timestamp by 5h30. The working-day boundary is
+    # the API's job — see FACTORY_TZ below.
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-fms}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fms_dev_password}
@@ -35,10 +40,39 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       PORT: 3000
       HOST: 0.0.0.0
+      # The API serves both screens itself, so there is no cross-origin request
+      # to allow in production. Kept only for a browser pointed at a dev Vite.
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # Where the working day starts. Independent of the host clock so the same
+      # image behaves identically on the factory server and on a cloud host.
+      FACTORY_TZ: ${FACTORY_TZ:-Asia/Kolkata}
     ports:
       - "${API_PORT:-3000}:3000"
+
+  backup:
+    # Reuses the Postgres image already on the machine: on a constrained site,
+    # every additional image is another thing to carry in and keep current.
+    image: postgres:17-alpine
+    container_name: fms-backup
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fms}
+      POSTGRES_DB: ${POSTGRES_DB:-fms}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-fms_dev_password}
+      # Safe here — this container never writes to timestamp columns, and the
+      # schedule should follow the factory's clock, not UTC.
+      TZ: ${FACTORY_TZ:-Asia/Kolkata}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      BACKUP_AT_HOUR: ${BACKUP_AT_HOUR:-20}
+      BACKUP_AT_MIN: ${BACKUP_AT_MIN:-30}
+    volumes:
+      - ./ops/backup.sh:/usr/local/bin/backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    entrypoint: ["/bin/sh", "/usr/local/bin/backup.sh"]
 
 volumes:
   fms_db_data:

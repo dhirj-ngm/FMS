@@ -3,8 +3,13 @@ import { prisma } from "./db.js";
 import { env } from "./env.js";
 import { closeRealtime, initRealtime } from "./realtime/io.js";
 import { buildServer } from "./server.js";
+import { registerWebUi } from "./web.js";
 
 const app = await buildServer();
+
+// Registered on the process entry point rather than in buildServer() so the
+// test suite exercises the API alone and never depends on a built UI.
+const servingUi = await registerWebUi(app);
 
 initRealtime(app);
 
@@ -22,6 +27,12 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 
 try {
   await app.listen({ port: env.PORT, host: env.HOST });
+  if (servingUi) {
+    app.log.info(
+      { terminal: `http://${env.HOST}:${env.PORT}/`, dashboard: `http://${env.HOST}:${env.PORT}/dashboard.html` },
+      "serving the operator terminal and floor dashboard",
+    );
+  }
 } catch (error) {
   app.log.error({ err: error }, "failed to start server");
   process.exit(1);

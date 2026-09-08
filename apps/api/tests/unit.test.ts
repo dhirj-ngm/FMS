@@ -37,12 +37,26 @@ describe("build duration", () => {
     assert.equal(formatDuration(3 * 3600_000 + 7 * 60_000), "3h 07m");
   });
 
-  it("startOfToday returns local midnight of the given moment", () => {
-    const start = startOfToday(new Date("2026-09-07T15:42:11"));
-    assert.equal(start.getHours(), 0);
-    assert.equal(start.getMinutes(), 0);
-    assert.equal(start.getSeconds(), 0);
-    assert.equal(start.getMilliseconds(), 0);
+  // Asserted as absolute instants, not via getHours(): the previous version of
+  // this test read the host clock and so passed on a developer machine in IST
+  // while saying nothing about a container running on UTC.
+  it("startOfToday returns midnight in the factory timezone, not the host's", () => {
+    const start = startOfToday(new Date("2026-09-07T15:42:11.000Z"));
+    assert.equal(start.toISOString(), "2026-09-06T18:30:00.000Z"); // 00:00 IST on the 7th
+  });
+
+  it("keeps the small hours on the correct working day", () => {
+    // 01:30 IST on the 7th — already past midnight UTC, still the 7th locally.
+    const lateNight = startOfToday(new Date("2026-09-06T20:00:00.000Z"));
+    // 07:30 IST on the same day, comfortably inside the shift.
+    const morning = startOfToday(new Date("2026-09-07T02:00:00.000Z"));
+    assert.equal(lateNight.toISOString(), morning.toISOString());
+    assert.equal(morning.toISOString(), "2026-09-06T18:30:00.000Z");
+  });
+
+  it("takes the boundary from configuration rather than the environment", () => {
+    const utc = startOfToday(new Date("2026-09-07T15:42:11.000Z"), "UTC");
+    assert.equal(utc.toISOString(), "2026-09-07T00:00:00.000Z");
   });
 });
 
