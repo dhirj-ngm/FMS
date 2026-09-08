@@ -1,7 +1,8 @@
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { AUTH_COOKIE, type SessionUser, type UserRole } from "../auth/plugin.js";
+import { type SessionUser, type UserRole } from "../auth/plugin.js";
+import { SESSION_COOKIES, surfaceOf } from "../auth/session.js";
 import { LoginThrottle } from "../auth/loginThrottle.js";
 import { verifyPassword } from "../auth/password.js";
 import { prisma } from "../db.js";
@@ -51,7 +52,9 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
 
       const token = app.jwt.sign(session);
 
-      reply.setCookie(AUTH_COOKIE, token, {
+      // Scoped to the surface that asked, so signing in on the owner's board
+      // does not sign the floor terminal out in the same browser.
+      reply.setCookie(SESSION_COOKIES[surfaceOf(request)], token, {
         httpOnly: true,
         sameSite: "lax",
         secure: env.COOKIE_SECURE,
@@ -62,8 +65,9 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  app.post("/logout", async (_request, reply) => {
-    reply.clearCookie(AUTH_COOKIE, { path: "/" });
+  app.post("/logout", async (request, reply) => {
+    // Only this surface's session ends; the other screen stays signed in.
+    reply.clearCookie(SESSION_COOKIES[surfaceOf(request)], { path: "/" });
     return { ok: true };
   });
 

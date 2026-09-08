@@ -4,6 +4,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
 import { env } from "../env.js";
 import { HttpError } from "../httpError.js";
+import { SESSION_COOKIES, sessionTokenFrom } from "./session.js";
 
 export type UserRole = "OPERATOR" | "OWNER" | "SUPERVISOR";
 
@@ -13,8 +14,6 @@ export interface SessionUser {
   displayName: string;
   role: UserRole;
 }
-
-export const AUTH_COOKIE = "fms_session";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -39,27 +38,31 @@ const authPlugin: FastifyPluginAsync = async (app) => {
   await app.register(cookie);
   await app.register(jwt, {
     secret: env.JWT_SECRET,
-    cookie: { cookieName: AUTH_COOKIE, signed: false },
     sign: { expiresIn: env.SESSION_TTL },
   });
 
-  app.decorate("requireAuth", async (request: FastifyRequest) => {
+  // Not request.jwtVerify(): @fastify/jwt reads a single configured cookie name,
+  // and which cookie carries this request's session depends on the surface it
+  // came from. See auth/session.ts.
+  const authenticate = (request: FastifyRequest): void => {
+    const token = sessionTokenFrom(request);
+    if (!token) throw HttpError.unauthorized();
     try {
-      await request.jwtVerify();
+      request.user = app.jwt.verify<SessionUser>(token);
     } catch {
       throw HttpError.unauthorized();
     }
+  };
+
+  app.decorate("requireAuth", async (request: FastifyRequest) => {
+    authenticate(request);
   });
 
   app.decorate(
     "requireRole",
     (...roles: UserRole[]) =>
       async (request: FastifyRequest) => {
-        try {
-          await request.jwtVerify();
-        } catch {
-          throw HttpError.unauthorized();
-        }
+        authenticate(request);
         if (!roles.includes(request.user.role)) {
           throw HttpError.forbidden();
         }
@@ -68,3 +71,5 @@ const authPlugin: FastifyPluginAsync = async (app) => {
 };
 
 export default fp(authPlugin, { name: "auth" });
+
+export { SESSION_COOKIES };

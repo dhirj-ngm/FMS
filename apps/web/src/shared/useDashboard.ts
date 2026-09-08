@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { io, type Socket } from "socket.io-client";
-import { api } from "./api";
+import { api, getSurface } from "./api";
 import type { DashboardSnapshot } from "./types";
 
 export interface DashboardState {
@@ -42,7 +42,9 @@ export function useDashboard(enabled: boolean): DashboardState {
 
     void refresh();
 
-    socket = io({ withCredentials: true });
+    // Browsers cannot attach custom headers to a WebSocket handshake, so the
+    // surface travels in the Socket.IO auth payload instead.
+    socket = io({ withCredentials: true, auth: { surface: getSurface() } });
     socket.on("connect", () => !cancelled && setConnected(true));
     socket.on("disconnect", () => !cancelled && setConnected(false));
     socket.on("connect_error", () => !cancelled && setConnected(false));

@@ -689,3 +689,79 @@ from `db:seed` — which are in the git history and in a public repository.
 62 tests (was 52). The throttle suite was checked against a deliberate regression — neutering
 `recordSuccess` so a correct password no longer clears the counter — which failed 3 tests, including
 the one asserting the floor is not locked out while another account is attacked.
+
+### 20.4 Two screens, one browser
+
+The operator terminal and the owner's board are served from one origin at path `/`, so they shared a
+single session cookie: signing in on one replaced the other. On site this rarely bites, because the
+terminal and the TV are different machines — but it made the system impossible to demonstrate from one
+laptop, and it is what made the original "you do not have permission" report look like a role bug when
+it was not.
+
+Each surface now has its own cookie (`fms_session`, `fms_board_session`). Every request carries an
+`x-fms-surface` header saying which screen it is; the Socket.IO handshake carries the same value in its
+auth payload, because browsers cannot set custom headers on a WebSocket handshake. A client that sends
+neither still authenticates, falling back to whichever cookie is present — health probes, curl, and any
+tab left open across a deploy keep working.
+
+**This is a convenience fix, not a concurrency fix.** The system was never single-user: sessions are
+stateless JWTs with no lock and no session table, and the terminal and TV have always worked
+simultaneously. The constraint was one browser holding one cookie. Worth stating plainly before anyone
+describes it to the client as multi-user support that was previously missing.
+
+Verified with 4 tests, checked against a deliberate regression (ignoring the surface header), which
+failed 3 of them.
+
+## 21. Cloud hosting: the fork worth taking deliberately
+
+Raised 2026-09-08. The plan is to ask the site-survey and Cat6 questions at the presentation, and
+possibly to argue the client into internet + cloud hosting instead — they buy a domain, we deploy.
+
+**The demo goes on Railway either way** (`ops/DEPLOY_RAILWAY.md`). That is not the decision. The
+decision is whether the *factory* runs on someone else's computer.
+
+### What the pitch genuinely gets them
+
+- The §17 blocker disappears. No survey, no unknown server, no Docker on a box that might be running
+  Tally.
+- Iterative delivery without a site visit or a courier — which is what was promised.
+- Off-site backups by default.
+- Lower upfront cost: no server, no UPS sized for one, possibly no office mini PC.
+- We control the environment, so support stops being archaeology.
+
+### What it costs, stated plainly
+
+**When the line drops, the floor cannot record work.** Not degraded — unavailable. The terminal is a
+browser talking to a server that is no longer reachable, and the TV goes blank with it. In a tier-2/3
+location that is not a hypothetical, and the honest consequence is that the paper hand sheet comes back
+on those days and the data has a hole in it.
+
+Two further points a factory owner will care about:
+
+- It becomes a **subscription they must keep paying**. If a card expires, production tracking stops.
+  Capex on a mini PC has no such failure mode, and some owners will prefer that even at higher cost.
+- Roughly: Railway ~$5/month plus a domain, versus a one-time mini PC and UPS. Cheaper to start,
+  permanently owed thereafter.
+
+### Why "cloud with an offline fallback" is not a small feature
+
+Worth knowing before it gets offered in a meeting. The guarantee that a belt can only have one build in
+progress is a **partial unique index in Postgres**, not application logic — that was a deliberate choice
+in step 1 and it is why the rule has never been violated. An offline-capable terminal would queue writes
+locally and reconcile later, and no local queue can enforce a uniqueness constraint that lives in a
+database it cannot reach. Offline-first is therefore a different architecture, not a feature to add
+later.
+
+### Recommendation
+
+Put one question to the client and let their answer decide:
+
+> *If the internet is down for a day, is it acceptable that no build data is recorded that day?*
+
+- **Yes** — cloud is genuinely simpler and cheaper. Take it, and stop planning a server.
+- **No** — the server stays on site as the system of record. Internet remains what §18 already
+  established: a maintenance channel, never a dependency. A cloud mirror for the owner's remote
+  visibility is possible on top, and is the more expensive but strictly better answer.
+
+Until that question is answered, **the architecture does not change**. Nothing in the Railway
+deployment introduces a runtime dependency on an external service, and nothing should.

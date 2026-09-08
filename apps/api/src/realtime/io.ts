@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { Server } from "socket.io";
-import { AUTH_COOKIE, type SessionUser } from "../auth/plugin.js";
+import { type SessionUser } from "../auth/plugin.js";
+import { SESSION_COOKIES, isSurface } from "../auth/session.js";
 import { env } from "../env.js";
 import { getDashboardSnapshot } from "../services/dashboard.js";
 
@@ -16,7 +17,14 @@ export function initRealtime(app: FastifyInstance): Server {
     const header = socket.handshake.headers.cookie;
     if (!header) return next(new Error("unauthorized"));
 
-    const token = app.parseCookie(header)[AUTH_COOKIE];
+    // Browsers cannot set custom headers on a WebSocket handshake, so the
+    // surface arrives in the Socket.IO auth payload instead of a header.
+    const cookies = app.parseCookie(header);
+    const claimed = (socket.handshake.auth as { surface?: unknown } | undefined)?.surface;
+    const surface = isSurface(claimed) ? claimed : "terminal";
+    const other = surface === "terminal" ? "board" : "terminal";
+
+    const token = cookies[SESSION_COOKIES[surface]] ?? cookies[SESSION_COOKIES[other]];
     if (!token) return next(new Error("unauthorized"));
 
     try {

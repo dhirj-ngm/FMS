@@ -304,3 +304,98 @@ describe("seeded password detection", () => {
     assert.deepEqual(usernames, []);
   });
 });
+
+describe("two screens in one browser", () => {
+  // The operator terminal and the owner's board are served from one origin, so
+  // before this they shared a cookie: signing in on one silently replaced the
+  // other's session and the terminal began refusing to record work. That is what
+  // the "you do not have permission" report actually was.
+  function loginAs(username: string, password: string, surface: "terminal" | "board") {
+    return app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      headers: { "x-fms-surface": surface },
+      payload: { username, password },
+    });
+  }
+
+  it("gives each screen its own cookie", async () => {
+    const terminal = await loginAs("operator", PASSWORDS.operator, "terminal");
+    const board = await loginAs("owner", PASSWORDS.owner, "board");
+
+    assert.ok(terminal.cookies.find((c) => c.name === "fms_session"));
+    assert.ok(board.cookies.find((c) => c.name === "fms_board_session"));
+    assert.equal(board.cookies.find((c) => c.name === "fms_session"), undefined);
+  });
+
+  it("keeps both people signed in at once", async () => {
+    const operatorCookie = (await loginAs("operator", PASSWORDS.operator, "terminal")).cookies.find(
+      (c) => c.name === "fms_session",
+    )!.value;
+    const ownerCookie = (await loginAs("owner", PASSWORDS.owner, "board")).cookies.find(
+      (c) => c.name === "fms_board_session",
+    )!.value;
+
+    // One browser holding both cookies, exactly as it would during a demo.
+    const both = { fms_session: operatorCookie, fms_board_session: ownerCookie };
+
+    const asTerminal = await app.inject({
+      method: "GET",
+      url: "/api/auth/me",
+      headers: { "x-fms-surface": "terminal" },
+      cookies: both,
+    });
+    const asBoard = await app.inject({
+      method: "GET",
+      url: "/api/auth/me",
+      headers: { "x-fms-surface": "board" },
+      cookies: both,
+    });
+
+    assert.equal(asTerminal.json().user.username, "operator");
+    assert.equal(asBoard.json().user.username, "owner");
+  });
+
+  it("signs out of one screen without ending the other", async () => {
+    const operatorCookie = (await loginAs("operator", PASSWORDS.operator, "terminal")).cookies.find(
+      (c) => c.name === "fms_session",
+    )!.value;
+    const ownerCookie = (await loginAs("owner", PASSWORDS.owner, "board")).cookies.find(
+      (c) => c.name === "fms_board_session",
+    )!.value;
+
+    const loggedOut = await app.inject({
+      method: "POST",
+      url: "/api/auth/logout",
+      headers: { "x-fms-surface": "board" },
+      cookies: { fms_session: operatorCookie, fms_board_session: ownerCookie },
+    });
+    assert.equal(loggedOut.statusCode, 200);
+    const cleared = loggedOut.cookies.find((c) => c.name === "fms_board_session");
+    assert.equal(cleared?.value, "");
+
+    // The floor terminal is untouched.
+    const stillIn = await app.inject({
+      method: "GET",
+      url: "/api/auth/me",
+      headers: { "x-fms-surface": "terminal" },
+      cookies: { fms_session: operatorCookie },
+    });
+    assert.equal(stillIn.json().user.username, "operator");
+  });
+
+  it("still authenticates a client that sends no surface header", async () => {
+    // Health probes, curl, and any tab left open across the deploy.
+    const ownerCookie = (await loginAs("owner", PASSWORDS.owner, "board")).cookies.find(
+      (c) => c.name === "fms_board_session",
+    )!.value;
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/auth/me",
+      cookies: { fms_board_session: ownerCookie },
+    });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().user.username, "owner");
+  });
+});

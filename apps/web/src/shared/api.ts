@@ -27,11 +27,35 @@ export class ApiError extends Error {
  */
 export const AUTH_STALE_EVENT = "fms:auth-stale";
 
+/**
+ * Which screen this bundle is: the floor terminal or the owner's board.
+ *
+ * The two are served from one origin, so without this they would share a single
+ * cookie and one browser could only hold one identity — opening the board would
+ * sign the terminal out. Each entry point declares itself once at start-up and
+ * every request carries it, so the two sessions sit side by side.
+ */
+export type Surface = "terminal" | "board";
+
+let surface: Surface = "terminal";
+
+export function setSurface(value: Surface): void {
+  surface = value;
+}
+
+export function getSurface(): Surface {
+  return surface;
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...init,
     credentials: "include",
-    headers: init.body ? { "content-type": "application/json", ...init.headers } : init.headers,
+    headers: {
+      "x-fms-surface": surface,
+      ...(init.body ? { "content-type": "application/json" } : {}),
+      ...init.headers,
+    },
   });
 
   if (response.status === 204) return undefined as T;
