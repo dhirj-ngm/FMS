@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import type { FastifyInstance } from "fastify";
 import { after, before, beforeEach, describe, it } from "node:test";
+import { findDefaultPasswords, SEEDED_PASSWORDS } from "../src/auth/defaults.js";
+import { hashPassword } from "../src/auth/password.js";
+import { prisma } from "../src/db.js";
 import {
   asUser,
   closeTestApp,
@@ -232,5 +235,72 @@ describe("catalog", () => {
       },
     });
     assert.equal(response.statusCode, 400);
+  });
+});
+
+describe("login throttling", () => {
+  // Unique usernames per test: the throttle's state lives in the app instance
+  // and is not reset by resetDatabase(). Real accounts are safe to reuse because
+  // a successful sign-in clears their counter.
+  it("blocks a run of guesses against one account", async () => {
+    const target = "guess-target";
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const response = await login(target, `wrong-${attempt}`);
+      assert.equal(response.statusCode, 401, `attempt ${attempt} should still be allowed`);
+    }
+
+    const blocked = await login(target, "wrong-again");
+    assert.equal(blocked.statusCode, 429);
+    assert.equal(blocked.json().code, "TOO_MANY_ATTEMPTS");
+    assert.ok(blocked.headers["retry-after"], "expected a retry-after header");
+  });
+
+  it("does not spend the budget on successful sign-ins", async () => {
+    // The reason this is not @fastify/rate-limit: signing in correctly, however
+    // often, must never contribute towards being locked out.
+    for (let attempt = 0; attempt < 15; attempt += 1) {
+      const response = await login("operator", PASSWORDS.operator);
+      assert.equal(response.statusCode, 200, `sign-in ${attempt} should succeed`);
+    }
+  });
+
+  it("forgives earlier failures once the right password is given", async () => {
+    for (let attempt = 0; attempt < 9; attempt += 1) {
+      assert.equal((await login("owner", "wrong")).statusCode, 401);
+    }
+    assert.equal((await login("owner", PASSWORDS.owner)).statusCode, 200);
+
+    // Counter cleared: a fresh run of failures is allowed to start again.
+    assert.equal((await login("owner", "wrong")).statusCode, 401);
+  });
+
+  it("does not lock other accounts out while one is being attacked", async () => {
+    const target = "noisy-neighbour";
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      await login(target, `wrong-${attempt}`);
+    }
+    assert.equal((await login(target, "wrong")).statusCode, 429);
+
+    // Same address, different account: the floor must still be able to work.
+    const operator = await login("operator", PASSWORDS.operator);
+    assert.equal(operator.statusCode, 200);
+  });
+});
+
+describe("seeded password detection", () => {
+  it("recognises an account still using the placeholder password", async () => {
+    await prisma.user.update({
+      where: { id: fx.owner.id },
+      data: { passwordHash: await hashPassword(SEEDED_PASSWORDS.owner!) },
+    });
+
+    const { usernames } = await findDefaultPasswords();
+    assert.deepEqual(usernames, ["owner"]);
+  });
+
+  it("reports nothing once passwords have been rotated", async () => {
+    // The fixtures already use their own passwords, not the seeded ones.
+    const { usernames } = await findDefaultPasswords();
+    assert.deepEqual(usernames, []);
   });
 });

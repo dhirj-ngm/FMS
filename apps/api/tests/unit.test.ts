@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { hashPassword, verifyPassword } from "../src/auth/password.js";
 import { canTransition, InvalidTransitionError, assertTransition } from "../src/domain/buildStatus.js";
+import { LoginThrottle } from "../src/auth/loginThrottle.js";
 import { buildDurationMs, formatDuration, startOfToday } from "../src/domain/duration.js";
 
 describe("build duration", () => {
@@ -113,5 +114,46 @@ describe("password hashing", () => {
     assert.equal(await verifyPassword("anything", "not-a-valid-hash"), false);
     assert.equal(await verifyPassword("anything", ""), false);
     assert.equal(await verifyPassword("anything", "bcrypt$aa$bb"), false);
+  });
+});
+
+describe("login throttle", () => {
+  it("blocks only after the allowance is spent, and reports the wait", () => {
+    const throttle = new LoginThrottle({ max: 3, windowMs: 60_000 });
+    const key = LoginThrottle.key("10.0.0.5", "operator");
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      assert.equal(throttle.retryAfterMs(key), 0);
+      throttle.recordFailure(key);
+    }
+
+    const wait = throttle.retryAfterMs(key);
+    assert.ok(wait > 0 && wait <= 60_000, `expected a wait under a minute, got ${wait}`);
+  });
+
+  it("treats the same account from a different address separately", () => {
+    const throttle = new LoginThrottle({ max: 2, windowMs: 60_000 });
+    const attacker = LoginThrottle.key("203.0.113.9", "owner");
+    const terminal = LoginThrottle.key("10.0.0.5", "owner");
+
+    throttle.recordFailure(attacker);
+    throttle.recordFailure(attacker);
+
+    assert.ok(throttle.retryAfterMs(attacker) > 0);
+    assert.equal(throttle.retryAfterMs(terminal), 0, "the floor terminal must be unaffected");
+  });
+
+  it("normalises the username so casing cannot buy extra attempts", () => {
+    assert.equal(LoginThrottle.key("10.0.0.5", "Owner"), LoginThrottle.key("10.0.0.5", "owner"));
+  });
+
+  it("lets the window lapse", () => {
+    const throttle = new LoginThrottle({ max: 1, windowMs: 1_000 });
+    const key = LoginThrottle.key("10.0.0.5", "operator");
+    const start = Date.now();
+
+    throttle.recordFailure(key, start);
+    assert.ok(throttle.retryAfterMs(key, start) > 0);
+    assert.equal(throttle.retryAfterMs(key, start + 1_001), 0);
   });
 });

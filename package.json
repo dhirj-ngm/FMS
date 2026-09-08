@@ -28,7 +28,8 @@
     "db:seed:scenario": "tsx apps/api/src/seed-scenario.ts",
     "backup:now": "docker compose run --rm -e BACKUP_ONCE=1 backup",
     "backup:list": "ls -lh backups/",
-    "restore": "ops/restore.sh"
+    "restore": "ops/restore.sh",
+    "set-password": "tsx apps/api/src/set-password.ts"
   },
   "engines": {
     "node": ">=20"

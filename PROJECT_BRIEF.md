@@ -635,3 +635,57 @@ Prisma to 6.19.3, which we will not do (§8.1).
 Pinned instead via `overrides`: `mysql2@3.24.4`, `lodash@4.18.1`, `deepmerge-ts@8.0.2`. Now 0
 vulnerabilities, with `prisma generate`, `migrate status` and all 52 tests confirmed still working —
 `deepmerge-ts` was a major bump inside `@prisma/config`, so that check was not a formality.
+
+## 20. Security pass (2026-09-08)
+
+Under the air-gapped assumption these were tidy-ups. §18 made them prerequisites, and a public demo URL
+(§21) makes them non-negotiable.
+
+### 20.1 Failed sign-ins are throttled
+
+`apps/api/src/auth/loginThrottle.ts`. Ten failures per address-and-account pair in fifteen minutes,
+then a `429` with `retry-after`.
+
+**Not `@fastify/rate-limit`, and the reason matters.** That plugin counts every request to the route, so
+a legitimate user signing in normally spends the same budget as someone guessing. It was tried first and
+promptly locked the *test suite* out of its own fixtures — which is precisely the failure an operator
+would have hit on the floor. The throttle here counts only failures, and a correct password clears the
+counter, because it proves the attempts were the real user all along.
+
+Keyed on address **and** username: on site every terminal shares one LAN, and over the VPN they may
+share a single address, so keying on address alone would let an attack on the owner's account lock the
+floor out of recording work. Usernames are lowercased so casing cannot buy extra attempts, and the map
+is bounded so a spray of invented usernames cannot grow it without limit.
+
+In-memory rather than Redis: one server, one process. A restart clearing the counters is an acceptable
+trade for not putting a second datastore on a factory floor.
+
+Ten in fifteen minutes is deliberately generous. This exists to stop unattended guessing, not to punish
+an operator fumbling a password at the start of a shift.
+
+### 20.2 Passwords can actually be rotated
+
+`npm run set-password -- <username>`. The password is never accepted as an argument — arguments land in
+shell history and are visible to every process via `ps`, which is the exposure the command exists to
+remove. Input is hidden, confirmed twice, and must be at least 12 characters.
+
+It also states plainly that existing sessions survive the change: sessions are stateless JWTs, so
+rotating a password does not sign anyone out. If a password is believed to be compromised, `JWT_SECRET`
+must be rotated too. That is a real limitation of the stateless design, recorded rather than papered
+over.
+
+### 20.3 The server notices it is still running on seeded passwords
+
+`apps/api/src/auth/defaults.ts` checks at boot whether any account still uses the placeholder passwords
+from `db:seed` — which are in the git history and in a public repository.
+
+- On the factory LAN it **warns**. Refusing to start would stop the floor recording work, which is worse
+  than a weak password on a machine in a locked office with no route in from outside.
+- When `COOKIE_SECURE=true` it **refuses to start**. That flag means the deployment is served over
+  HTTPS rather than a private LAN — i.e. reachable — and there a seeded password is a live exposure.
+
+### Verified
+
+62 tests (was 52). The throttle suite was checked against a deliberate regression — neutering
+`recordSuccess` so a correct password no longer clears the counter — which failed 3 tests, including
+the one asserting the floor is not locked out while another account is attacked.

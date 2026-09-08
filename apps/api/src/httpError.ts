@@ -20,6 +20,10 @@ export class HttpError extends Error {
   static notFound(message: string) {
     return new HttpError(404, message, "NOT_FOUND");
   }
+  static tooManyRequests(message: string) {
+    return new HttpError(429, message, "TOO_MANY_ATTEMPTS");
+  }
+
   static conflict(message: string, code?: string) {
     return new HttpError(409, message, code);
   }

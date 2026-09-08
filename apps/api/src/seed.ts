@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { SEEDED_PASSWORDS } from "./auth/defaults.js";
 import { hashPassword } from "./auth/password.js";
 import { prisma } from "./db.js";
 
@@ -27,8 +28,8 @@ async function main() {
   }
 
   const accounts = [
-    { username: "owner", displayName: "Owner", role: "OWNER" as const, password: "change-me-owner" },
-    { username: "operator", displayName: "Floor Operator", role: "OPERATOR" as const, password: "change-me-operator" },
+    { username: "owner", displayName: "Owner", role: "OWNER" as const, password: SEEDED_PASSWORDS.owner! },
+    { username: "operator", displayName: "Floor Operator", role: "OPERATOR" as const, password: SEEDED_PASSWORDS.operator! },
   ];
 
   for (const account of accounts) {

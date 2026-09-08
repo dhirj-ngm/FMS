@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { assertPasswordsRotated } from "./auth/defaults.js";
 import { prisma } from "./db.js";
 import { env } from "./env.js";
 import { closeRealtime, initRealtime } from "./realtime/io.js";
@@ -6,6 +7,11 @@ import { buildServer } from "./server.js";
 import { registerWebUi } from "./web.js";
 
 const app = await buildServer();
+
+await assertPasswordsRotated({
+  warn: (msg) => app.log.warn(msg),
+  error: (msg) => app.log.error(msg),
+});
 
 // Registered on the process entry point rather than in buildServer() so the
 // test suite exercises the API alone and never depends on a built UI.
