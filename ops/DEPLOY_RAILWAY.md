@@ -1,5 +1,10 @@
 # Deploying to Railway
 
+> **Superseded 2026-09-08 — the demo now deploys to Render** (`ops/DEPLOY_RENDER.md`).
+> Kept because the two are interchangeable: same Docker image, same environment
+> variables, different host. Come back to this if Render's free tier limits get in
+> the way.
+
 For the stakeholder demo, and as a staging environment afterwards. The same
 Docker image runs here and on the factory server — only environment variables
 differ. That is deliberate: if the cloud version needed its own build, the demo

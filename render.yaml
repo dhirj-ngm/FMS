@@ -1,0 +1,60 @@
+# Render blueprint for the demo deployment.
+#
+# The same Docker image that runs on the factory server runs here — only the
+# environment differs. That is deliberate: if the cloud version needed its own
+# build, the demo would stop being evidence that the real thing works.
+#
+# Deploy with: Render dashboard → New → Blueprint → pick this repo.
+# See ops/DEPLOY_RENDER.md for the walkthrough and the free-tier caveats.
+
+services:
+  - type: web
+    name: fms
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    # The build needs the repo root: it compiles both the API and the web UI
+    # out of the npm workspace.
+    dockerContext: .
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: fms-db
+          property: connectionString
+
+      # Render generates and stores this; it never appears in the repo.
+      - key: JWT_SECRET
+        generateValue: true
+
+      # Render terminates TLS, so the session cookie must be HTTPS-only.
+      # This also switches on the seeded-password check at boot: the server
+      # refuses to start if the accounts still use the placeholders from this
+      # repository. That is why the two SEED_*_PASSWORD values below are required.
+      - key: COOKIE_SECURE
+        value: "true"
+
+      # Where the working day starts, independent of the host clock.
+      - key: FACTORY_TZ
+        value: Asia/Kolkata
+
+      # A fresh cloud database has no belts and no accounts. Both seeds are
+      # idempotent, so this is safe on every boot, not just the first.
+      - key: SEED_ON_BOOT
+        value: "true"
+      - key: SEED_DEMO_CATALOG
+        value: "true"
+
+      # sync:false = Render prompts for these in the dashboard and keeps them out
+      # of the repo. Minimum 12 characters, or the seed refuses and the deploy
+      # fails with a clear message.
+      - key: SEED_OWNER_PASSWORD
+        sync: false
+      - key: SEED_OPERATOR_PASSWORD
+        sync: false
+
+databases:
+  - name: fms-db
+    plan: free
+    region: singapore
