@@ -554,6 +554,13 @@ Under the air-gapped assumption these were tidy-ups. With connectivity they are 
 
 ### Still to confirm with the client
 
+- ~~**What is the Cat6 run for?**~~ **RESOLVED 2026-09-08 — it must be networking.** See
+  `ops/KIOSK_SETUP.md`. The dashboard is a separate client of the server, not a copy of the operator's
+  screen: it redraws because the data changed, not because pixels travelled from the floor. A screen
+  extender would put the operator's terminal — Start and Complete buttons included — on the owner's
+  wall, which the brief explicitly ruled out. **The office mini PC and a network switch are both
+  required, and a client picturing an extender has budgeted for neither. Raise it before quoting.**
+  Original wording follows.
 - **What is the Cat6 run for?** Almost certainly networking, but confirm — read literally, "a cable from
   the terminal to the TV" could describe an HDMI-over-Cat6 extender, i.e. mirroring the operator's
   screen. The original brief explicitly said the TV is *not* a mirror, and the dashboard as built is a
@@ -810,3 +817,16 @@ back, re-saved (replacing rather than appending), and a duplicate part rejected 
 **Still not verified: how any of it renders.** No browser automation here. The user is testing the two
 screens in separate browsers (Zen and Chrome) and remains the only person who has actually looked at
 this.
+
+## 23. Kiosk session — decided (2026-09-08)
+
+`SESSION_TTL` stays at **12 hours**. Client's call: the factory runs an 8–10 hour day, so the board
+being signed in each morning is not a burden, and a shorter-lived credential on a kiosk machine is the
+safer default anyway.
+
+The practical consequence is that the kiosk needs a keyboard within reach, or Chromium's saved password
+so the morning routine is one click. If it becomes annoying in practice, the fix is a longer session for
+the board only (`BOARD_SESSION_TTL`) — which §20.4's split sessions already make possible, since the two
+screens no longer have to share one policy. Not built, because it is not needed.
+
+Closes the deployment gap recorded in §13.
