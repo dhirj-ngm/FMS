@@ -29,6 +29,20 @@ run_backup() {
   target="$BACKUP_DIR/fms_$stamp.sql.gz"
   work="$BACKUP_DIR/.fms_$stamp.sql"
 
+  # After a power cut the whole stack restarts at once, and Docker's restart
+  # policy does not honour depends_on — this container can come up before
+  # Postgres accepts connections. That is exactly how every boot-time backup
+  # failed in development. Wait for the database instead of failing.
+  tries=0
+  until pg_isready -h "$DB_HOST" -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 60 ]; then
+      log "FAILED: database at $DB_HOST not ready after 5 minutes"
+      return 1
+    fi
+    sleep 5
+  done
+
   log "dumping $POSTGRES_DB from $DB_HOST"
   if ! pg_dump -h "$DB_HOST" -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
       --no-owner --no-privileges > "$work"; then
@@ -63,6 +77,21 @@ seconds_until_run() {
   echo "$delay"
 }
 
+# A failed run retries on a short interval instead of waiting for tomorrow's
+# slot — otherwise one bad moment costs a whole day of protection.
+run_with_retry() {
+  attempt=1
+  while ! run_backup; do
+    if [ "$attempt" -ge "${BACKUP_RETRIES:-4}" ]; then
+      log "giving up after $attempt attempts — next try at the scheduled time"
+      return 1
+    fi
+    log "retrying in 15m (attempt $attempt of ${BACKUP_RETRIES:-4})"
+    sleep 900
+    attempt=$((attempt + 1))
+  done
+}
+
 mkdir -p "$BACKUP_DIR"
 
 # `BACKUP_ONCE=1` takes a single backup and exits — for taking one deliberately
@@ -74,11 +103,11 @@ fi
 
 # One immediately on boot: a backup system that has never run is not a backup
 # system, and this way a fresh install is protected before anyone goes home.
-run_backup || log "initial backup failed — will retry at the scheduled time"
+run_with_retry || true
 
 while true; do
   delay=$(seconds_until_run)
   log "next backup in $(( delay / 3600 ))h $(( (delay % 3600) / 60 ))m"
   sleep "$delay"
-  run_backup || log "scheduled backup failed"
+  run_with_retry || true
 done

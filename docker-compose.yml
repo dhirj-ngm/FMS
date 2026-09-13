@@ -73,6 +73,17 @@ services:
       - ./ops/backup.sh:/usr/local/bin/backup.sh:ro
       - ${BACKUP_DIR:-./backups}:/backups
     entrypoint: ["/bin/sh", "/usr/local/bin/backup.sh"]
+    # Backups failed silently for five days in development, because nobody reads
+    # container logs — and nobody on a factory floor ever will. This marks the
+    # container unhealthy when the newest backup is over 26 hours old, so a stale
+    # backup shows up in `docker compose ps` instead of being discovered after the
+    # database is already gone.
+    healthcheck:
+      test: ["CMD-SHELL", "find /backups -name 'fms_*.sql.gz' -mmin -1560 | grep -q ."]
+      interval: 30m
+      timeout: 10s
+      start_period: 10m
+      retries: 1
 
 volumes:
   fms_db_data:

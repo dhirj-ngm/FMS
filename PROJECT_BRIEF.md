@@ -830,3 +830,24 @@ the board only (`BOARD_SESSION_TTL`) — which §20.4's split sessions already m
 screens no longer have to share one policy. Not built, because it is not needed.
 
 Closes the deployment gap recorded in §13.
+
+## 24. Backups were failing silently (found 2026-09-13)
+
+A status check five days after §19.3 found **every backup since 2026-09-08 had failed** — five in a row,
+all `connection refused`.
+
+**Cause:** each was the boot-time backup, fired when the machine restarted. Docker's restart policy
+brings containers back together and does not honour `depends_on`, so the backup container reached
+Postgres before it accepted connections, failed, then waited until the next 20:30 slot. In development
+that was a laptop resuming from sleep; **on site it is exactly what a power cut does.** The failure guard
+worked — no good backup was overwritten or pruned — but the gap in protection was real.
+
+**Fixed:** each run waits up to 5 minutes for `pg_isready` before dumping, and a failed run retries
+every 15 minutes (up to 4 attempts) instead of waiting a day. Verified by restarting Postgres and the
+backup container simultaneously: the backup that previously failed now succeeds.
+
+**The deeper failure was visibility.** Nobody reads container logs, and nobody on a factory floor ever
+will. The backup container now has a healthcheck that turns **unhealthy when the newest backup is over
+26 hours old**, so it shows in `docker compose ps`. Worth going further before go-live — surfacing
+backup age somewhere the owner actually looks, such as the Catalog screen — because a check nobody runs
+protects no one.
