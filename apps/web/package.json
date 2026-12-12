@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test": "node --import tsx --test tests/board.test.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },

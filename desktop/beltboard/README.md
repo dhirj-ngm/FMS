@@ -1,5 +1,7 @@
 # Belt Board
 
+Part of [FMS](../../README.md). These instructions run from `desktop/beltboard`. For live FMS data use `/dashboard.html?view=board`.
+
 A production board for the factory's centre hall, styled like a railway station
 arrivals board.
 
@@ -59,22 +61,23 @@ Electron downloads its own binary the first time it runs.
 ## Shipping to the client
 
 The Windows installer is built by GitHub Actions on a real Windows machine
-(`.github/workflows/release.yml`), not locally — the NSIS installer step needs
+(`../../.github/workflows/beltboard.yml`), not locally — the NSIS installer step needs
 Windows.
 
 ```
 # 1. bump "version" in package.json and commit it, then:
-git tag v0.1.0
-git push origin main --tags
+git tag beltboard-v0.1.1
+git push origin main
+git push origin beltboard-v0.1.1
 
 # 2. wait for the build (a few minutes)
 gh run watch
 
 # 3. the installer is attached to a DRAFT release — invisible until published
-gh release view v0.1.0
+gh release view beltboard-v0.1.1
 
 # 4. ship it: publishing makes the download link public
-gh release edit v0.1.0 --draft=false
+gh release edit beltboard-v0.1.1 --draft=false
 ```
 
 The client downloads `BeltBoard-Setup-<version>.exe` from the release page and

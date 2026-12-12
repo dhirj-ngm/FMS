@@ -44,12 +44,12 @@
     "publish": {
       "provider": "github",
       "owner": "dhirj-ngm",
-      "repo": "Beltboard",
+      "repo": "FMS",
       "releaseType": "draft"
     }
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/dhirj-ngm/Beltboard.git"
+    "url": "https://github.com/dhirj-ngm/FMS.git"
   }
 }

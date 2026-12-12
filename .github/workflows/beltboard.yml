@@ -3,10 +3,10 @@
 # build never reaches the client by accident.
 #
 # Ship a version:
-#   1. bump "version" in package.json and commit
-#   2. git tag v<version> && git push --tags
-#   3. check the draft:   gh release view v<version>
-#   4. publish it:        gh release edit v<version> --draft=false
+#   1. bump "version" in desktop/beltboard/package.json and commit
+#   2. git tag beltboard-v<version> && git push origin beltboard-v<version>
+#   3. check the draft:   gh release view beltboard-v<version>
+#   4. publish it:        gh release edit beltboard-v<version> --draft=false
 #
 # Built here rather than locally because the NSIS installer step needs Windows
 # (or Wine), and building on Windows also gives the .exe its proper metadata.
@@ -15,8 +15,8 @@ name: Windows installer
 
 on:
   push:
-    tags: ["v*"]
-  workflow_dispatch:
+    tags: ["beltboard-v*"]
+
 
 permissions:
   contents: write
@@ -24,6 +24,9 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop/beltboard
     steps:
       - uses: actions/checkout@v4
 
@@ -31,27 +34,31 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: desktop/beltboard/package-lock.json
 
       - run: npm ci
 
       - name: Test the board rules
         run: npm test
 
-      # The draft must exist before electron-builder publishes. Otherwise it
-      # uploads the installer and its blockmap in parallel, each finds no release,
-      # each creates one — and the installer ends up on a duplicate draft while the
-      # release you look at holds only the blockmap. That happened on v0.1.0.
       - name: Make sure the draft release exists
         shell: bash
         run: |
-          VERSION="v$(node -p "require('./package.json').version")"
+          VERSION="beltboard-v$(node -p "require('./package.json').version")"
+          [[ "$GITHUB_REF_NAME" == "$VERSION" ]] || exit 1
           gh release view "$VERSION" >/dev/null 2>&1 \
             || gh release create "$VERSION" --draft --title "Belt Board $VERSION" --notes "Windows installer for Belt Board $VERSION."
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build installer and attach it to the draft release
-        run: npx electron-builder --win --publish always
+      - name: Build Windows installer
+        run: npx electron-builder --win --publish never
+
+      - name: Attach installer to the matching draft
+        shell: bash
+        run: |
+          [[ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" == true ]] || exit 1
+          gh release upload "$GITHUB_REF_NAME" dist/*.exe --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -59,4 +66,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: BeltBoard-Setup
-          path: dist/*.exe
+          path: desktop/beltboard/dist/*.exe

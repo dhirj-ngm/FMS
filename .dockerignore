@@ -9,3 +9,4 @@ apps/api/generated
 backups
 *.log
 apps/web/dist
+desktop/

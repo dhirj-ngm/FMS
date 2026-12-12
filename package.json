@@ -7,6 +7,10 @@
     "apps/*"
   ],
   "scripts": {
+    "board:install": "npm --prefix desktop/beltboard ci",
+    "board:start": "npm --prefix desktop/beltboard start",
+    "board:test": "npm --prefix desktop/beltboard test",
+    "check": "npm run typecheck && npm run typecheck:web && node --import tsx --import ./apps/api/tests/setup.ts --test apps/api/tests/unit.test.ts && npm test --workspace @fms/web && npm run board:test",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f db",

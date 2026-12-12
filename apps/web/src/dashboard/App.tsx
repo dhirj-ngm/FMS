@@ -1,3 +1,4 @@
+import { BeltBoard } from "./BeltBoard";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, AUTH_STALE_EVENT } from "../shared/api";
 import type { BeltDetail, DashboardBelt, SessionUser } from "../shared/types";
@@ -6,6 +7,8 @@ import "./styles.css";
 
 /** A click-in on the TV is nobody's session — return to the wall view unattended. */
 const PANEL_TIMEOUT_MS = 60_000;
+
+const boardView = new URLSearchParams(window.location.search).get("view") === "board";
 
 export function App() {
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -40,7 +43,10 @@ export function App() {
   return (
     <>
       <header className="dash-header">
-        <h1 className="dash-title">Factory Floor</h1>
+        <h1 className="dash-title">{boardView ? "Belt Board" : "Factory Floor"}</h1>
+        <a className="view-link" href={boardView ? "?view=tiles" : "?view=board"}>
+          {boardView ? "Floor tiles" : "Belt Board"}
+        </a>
         <div className="dash-stats">
           <div className="dash-stat">
             <span className="dash-stat-label">Built today</span>
@@ -67,6 +73,8 @@ export function App() {
 
       {!snapshot ? (
         <div className="dash-center">{error ?? "Loading belts…"}</div>
+      ) : boardView ? (
+        <BeltBoard belts={snapshot.belts} />
       ) : (
         <div className="dash-grid">
           {snapshot.belts.map((belt) => (

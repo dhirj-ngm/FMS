@@ -10,6 +10,18 @@ drops.
 
 ---
 
+## Choose a display
+
+| Setup | How to run it |
+|---|---|
+| Office TV with build details | Open `/dashboard.html` on the FMS server. |
+| Hall TV using the same live builds | Open `/dashboard.html?view=board` or select **Belt Board** in the dashboard. Sign in with the existing dashboard account. |
+| One PC with an HDMI display, no server | Run `npm run board:install` then `npm run board:start` from this directory. See the [desktop guide](desktop/beltboard/README.md). |
+
+The live board shows machine names, model codes, running or shelved work and daily build counts.
+FMS has no belt-size field. The standalone app keeps its own belt sizes and entries locally.
+There is no automatic transfer between the two. Existing desktop installations can keep running.
+
 ## Contents
 
 - [What it does](#what-it-does)
@@ -256,6 +268,11 @@ All configuration is environment variables. `.env.example` lists the development
 
 ## Testing
 
+After installing FMS dependencies, configuring `.env` and generating Prisma, run `npm run check` for both TypeScript checks,
+API unit tests, live board rendering and desktop rules. This needs neither PostgreSQL nor Electron.
+Run `npm run board:test` for the desktop rules alone. The database suite follows below.
+
+
 ```bash
 npm test
 ```
@@ -414,6 +431,7 @@ equivalent alternative.
 ## Repository layout
 
 ```
+desktop/beltboard/    standalone Electron app with its own lockfile and Windows installer
 apps/
   api/
     prisma/              schema and migrations (belt constraints added by hand in the init migration)
